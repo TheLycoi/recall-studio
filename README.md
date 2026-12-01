@@ -1,6 +1,6 @@
 # Recall Studio
 
-Current beta: **0.1.30**.
+Current beta: **0.1.31**.
 
 Recall Studio turns captured note and PDF passages into source-linked flashcard
 drafts. Capture a passage, let it generate cards, edit or rewrite them, then
@@ -19,11 +19,16 @@ one sentence per cloze note, or one question sentence and one answer sentence
 for Q&A. Closed lists and bidirectional term-definition clozes remain supported
 within that limit.
 
-**Unified model** uses one model for every stage. In **Strong / Cheap** mode,
-Cheap reads and plans, Strong writes and repairs, and an optional Grader model
-handles audits. Unset secondary choices inherit Strong. Changing effective
-routing or prompts invalidates incompatible checkpoints and stale pending
-results, but does not rewrite existing cards.
+New generation uses one model request with two editable prompts: **Best principles**
+and **Flashcard writer**. The minimum information principle guides target selection
+and phrasing. Only the highlight supplies answer facts; surrounding context may
+resolve references, not add tested claims. Exact supporting quotes accompany drafts.
+Missing evidence produces an omission, not a general-knowledge completion.
+
+Settings show one Writer model and two prompt editors. Inactive legacy model-role
+choices and prompt overrides remain saved for compatibility with explicit card
+actions. Changing effective routing or prompts invalidates stale pending results,
+but does not rewrite existing cards.
 
 Explicit rewrites check the latest instruction as well as source support. An
 unchanged result triggers one repair attempt; a failed attempt preserves the
@@ -35,10 +40,10 @@ repair is needed. Unresolved source concerns must be addressed before rewriting.
 1. Select text in a note or PDF and run **Send selection to inbox**. Use
    **Send selection to inbox with instructions…** for an instruction specific to
    that capture. Highlighter mode also captures drag selections when enabled.
-2. Return to the Inbox after generation. Recall uses one editable shared writing method
-   for source-grounded Q&A and cloze cards. It prepares source facts and a card
-   plan, writes drafts, checks their structure and source support, and attempts
-   one bounded repair followed by an independent recheck when needed.
+2. Return to the Inbox after generation. One request selects targets, writes
+   source-grounded Q&A or cloze drafts and reports omissions. Structural and exact
+   quotation checks run locally. There is no automatic planner, grader or repair
+   stage for new generation. You review meaning and formulation before export.
 3. Review cards beside the captured passage. Edit the wording, remove a card, or
    select its star to request an AI rewrite. Explicit rewrite instructions can
    split a card into a bounded replacement set. Every replacement must pass
@@ -57,9 +62,10 @@ and plan references. Saved audits remain tied to the wording and source they
 checked; editing does not certify a card. Existing cards are not repaired in the
 background.
 
-Unresolved generated drafts remain held rather than becoming ordinary editable
-or exportable cards. Held counts, reasons and **Retry** remain available even
-when a batch has passing cards. Retry authorizes another bounded attempt.
+New drafts are saved before they become editable. Invalid responses do not
+publish cards or trigger an automatic second model request. Earlier multi-stage
+work and its findings stay in history; explicit **Retry** starts the new writer
+without deleting existing cards. Historical held counts and reasons remain visible.
 Interrupted or unknown requests also require explicit Retry. Valid checkpoints
 are reused; changed inputs start a new batch. **Write more cards** deliberately
 starts a new batch and retains earlier evidence.
@@ -125,8 +131,8 @@ Anki with AnkiConnect is optional when using text-file export. Provider **Test**
 sends a small request and tries to load that provider's model list.
 
 Edit prompts under **Settings → Recall Studio → System prompts → Open prompt**.
-The editors are **Shared writing method**, **Reader prompt**, **Writer prompt**
-and **Grader prompt**. Save persists changes; Restore default changes only the
+The editors are **Best principles** and **Flashcard writer**.
+Save persists changes; Restore default changes only the
 draft until you save it. Card language and explicit capture/rewrite instructions
 remain available. Recall does not use global standing instructions from legacy
 rule files or infer preferences from edit history. Legacy rule and suggestions files are ignored
@@ -144,14 +150,15 @@ read-only SR recognition, and Anki deck, note types, fields and tags.
 
 New Markdown captures store up to 24,000 characters of the source body, excluding
 frontmatter. Longer notes use a marked window around the selection; PDFs use
-available page text. The reader and grader receive this snapshot. The writer
-receives quoted context terms and short neighboring context. Only the selected
+available page text. The single writer receives this labeled context along with
+short neighboring context. Only the selected
 highlight supplies answer facts. Older captures are not reread automatically.
 
 Card requests send the captured passage, surrounding context, source title and
 heading, language, explicit capture/rewrite instructions and relevant existing
-cards to the selected provider. Later stages also send saved preparation,
-candidate cards and check findings. Rewrite requests include the current card
+cards to the selected provider. New generation has no later model stage.
+Explicit card actions can send candidate cards and check findings.
+Rewrite requests include the current card
 and relevant siblings. Legacy global instructions, rule files and automatically
 selected edit-history examples are not prompt inputs.
 

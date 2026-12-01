@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.31 beta: single-request drafts and reliable checkpoints
+
+- Generate from one highlight with two editable instruction blocks: Best principles and Flashcard writer.
+- Use highlight-only answer evidence, retain exact quotes and report unsupported targets as omissions. Human review replaces automatic planning, grading and repair for new generation.
+- Acknowledge the committed storage snapshot instead of rejecting it when unrelated newer changes remain dirty. Required saves still refuse skipped or failed writes.
+- Preserve existing cards, settings, receipts and historical batches. Retained unknown outcomes require explicit Retry.
+- Keep explicit card-rewrite checks and explicit export unchanged.
+
+
 ## 0.1.30 beta: remove unfinished Learn integration and repair failure boundaries
 
 Remove the unfinished LearnHarness pane, its commands, settings controls and

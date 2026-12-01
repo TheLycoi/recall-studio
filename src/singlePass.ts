@@ -29,15 +29,16 @@ export function humanPrompts(settings: Pick<RecallSettings, "systemPrompts">): {
 
 export function humanWriterSystem(settings: Pick<RecallSettings, "systemPrompts">): string {
   const p = humanPrompts(settings);
-  return `Best principles\n${p.principles}\n\nFlashcard writer\n${p.writer}\n\n${CARD_AGENT_CONTRACT}\nThe user payload is JSON. Only highlight is answer evidence. The schema is application-owned. Return cards and omitted only. No external factual knowledge, browsing, tool calls, separate grader or automatic repair. User review, not model self-approval, determines card quality.`;
+  return `Best principles\n${p.principles}\n\nFlashcard writer\n${p.writer}\n\n${CARD_AGENT_CONTRACT}\nThe user payload is JSON. Only highlight is answer evidence. The schema is application-owned. Return cards and omitted only. No external factual knowledge, browsing, tool calls, separate grader or automatic repair. User review, not model self-approval, determines card quality.\nFictional form examples, never evidence for the current highlight:\nHighlight: The Tovan alarm turns amber when pressure falls below 12 units.\nQ: Under what pressure condition does the Tovan alarm turn amber? A: When pressure falls below 12 units.\nCloze alternative: The Tovan alarm turns {{c1::amber}} when pressure falls below 12 units.\nBad cue: Tovan [...], which does not identify what to retrieve.\nIf the actual highlight only says the Tovan lamp turns amber, do not invent a pressure threshold from context or these examples. Omit an explicitly requested threshold with a missing-evidence reason.\nHighlight: Do not open the valve while the amber light is on. Preserve both the prohibition and its condition; do not turn it into an instruction to open the valve.`;
 }
 
 export function humanSettingsKey(settings: RecallSettings): string {
-  return JSON.stringify([SINGLE_PASS_METHOD, humanPrompts(settings), settings.provider, agentRoute(settings, "writer"), settings.language]);
+  const transport = settings.provider === "deepseek" ? settings.deepseekApiKey : settings.provider === "opencode" ? settings.opencodePath : settings.codexPath;
+  return JSON.stringify([SINGLE_PASS_METHOD, humanPrompts(settings), settings.provider, agentRoute(settings, "writer"), settings.language, transport]);
 }
-export function humanInputKey(h: Highlight, settings: RecallSettings, instruction: string): string {
+export function humanInputKey(h: Highlight, settings: RecallSettings, instruction: string, batchId?: string): string {
   return createHash("sha256").update(JSON.stringify([humanSettingsKey(settings), generationSourceKey(h), h.noteContext, h.instruction, instruction,
-    h.cards.map(c => [c.id, c.kind, c.front, c.back, c.text, c.status])])).digest("hex");
+    h.cards.filter(c => !batchId || c.humanReview?.batchId !== batchId).map(c => [c.id, c.kind, c.front, c.back, c.text, c.extra, c.status])])).digest("hex");
 }
 export function humanCardContent(c: Pick<Card, "kind" | "front" | "back" | "text">): string {
   return JSON.stringify([c.kind, c.front, c.back, c.text]);

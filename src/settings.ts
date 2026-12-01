@@ -419,8 +419,8 @@ export class RecallSettingTab extends PluginSettingTab {
         }),
       );
 
-    new Setting(containerEl).setName("Automatic source checks")
-      .setDesc("New cards receive automatic source checks, one bounded repair attempt and a recheck when needed. Unresolved drafts stay held for explicit Retry. These checks are not proof of truth; review your cards before exporting.");
+    new Setting(containerEl).setName("Local response checks")
+      .setDesc("New generation checks response structure and exact source quotations locally. You judge meaning and card quality; there is no automatic grader or repair stage. Explicit card rewrites keep their separate checks.");
 
     new Setting(containerEl)
       .setName("Parallel requests")

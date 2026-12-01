@@ -39,7 +39,8 @@ test("every command's aliases are documented", () => {
 });
 
 test('README describes the authoring workflow and discloses retired prompt inputs', () => {
-  assert.match(readme, /one editable shared writing method/i);
+  assert.match(readme, /one model request with two editable prompts/i);
+  assert.match(readme, /Only the highlight supplies answer facts/);
   assert.match(readme, /legacy.*(?:rules|rule).*files.*(?:ignored|not read)/i);
   assert.match(readme, /(?:not proof of truth|not truth verification)/i);
   assert.match(readme, /(?:no hidden global prompts|does not use global standing instructions)/i);
@@ -51,7 +52,7 @@ test('README documents current prompt editing and omits retired Learn installati
   assert.doesNotMatch(readme, /scripts\/install-learnharness|\*\*Open Learn\*\*|\| Open Learn \|/);
   assert.doesNotMatch(readme, /Writing customization is limited to/);
   assert.match(readme, /Settings.*Recall Studio.*System prompts.*Open prompt/);
-  for (const name of ['Shared writing method', 'Reader prompt', 'Writer prompt', 'Grader prompt']) assert.ok(readme.includes(name));
+  for (const name of ['Best principles', 'Flashcard writer']) assert.ok(readme.includes(name));
 });
 
 test("the README has a Network and data section", () => {

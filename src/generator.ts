@@ -48,7 +48,7 @@ export class Generator {
   retry(h: Highlight): void {
     if (!this.canRetry(h)) return;
     const b = h.generation;
-    if (!b || b.mode !== "human-review" || (b.inputKey && b.inputKey !== humanInputKey(h, this.plugin.settings, b.instruction)) || (!b.writerOutput && b.writingRequested)) {
+    if (!b || b.mode !== "human-review" || (b.inputKey && b.inputKey !== humanInputKey(h, this.plugin.settings, b.instruction, b.id)) || (!b.writerOutput && b.writingRequested)) {
       this.replaceBatch(h, b?.instruction ?? "");
     }
     this.enqueue(h);
@@ -83,7 +83,8 @@ export class Generator {
       this.plugin.store.touch(); return;
     }
     const appended: Card[] = [];
-    const key = () => humanInputKey({ ...h, cards: h.cards.filter(c => !appended.includes(c)) }, this.plugin.settings, b.instruction);
+    let publishedDurably = false;
+    const key = () => humanInputKey(h, this.plugin.settings, b.instruction, b.id);
     const initialKey = key();
     let finished = false;
     let expected = JSON.stringify(b);
@@ -132,11 +133,16 @@ export class Generator {
         h.cards.push(card); appended.push(card);
       }
       b.committed = true; b.phase = "complete"; b.blocked = []; changed();
-      h.generatedAt = new Date().toISOString(); h.status = "ready";
+      h.generatedAt = new Date().toISOString();
+      // Keep the new drafts out of the editable Inbox until their snapshot is durable.
+      h.status = "generating";
+      await save();
+      publishedDurably = true;
+      h.status = "ready";
       await save();
       if (this.plugin.settings.notifyWhenReady) new Notice(`Recall Studio: ${appended.length} drafts ready for your review.`);
     } catch (error) {
-      if (appended.length) {
+      if (appended.length && !publishedDurably) {
         h.cards = h.cards.filter(c => !appended.includes(c));
         b.committed = false; b.phase = "writing";
       }

@@ -532,7 +532,7 @@ export class InboxView extends ItemView {
 
     // Right column: the cards.
     const right = row.createDiv({ cls: "wikilm-cards" });
-    const cards = liveCards(h);
+    const cards = liveCards(h).filter(c => !(h.status === "generating" && c.humanReview?.batchId === h.generation?.id));
     if (h.status === "queued" || h.status === "generating") {
       right.createDiv({ cls: "wikilm-muted wikilm-cards-empty", text: `Generation ${h.generation?.phase ?? "writing"} in the background…` });
     } else if (cards.length === 0) {
@@ -700,7 +700,7 @@ export class InboxView extends ItemView {
         ? "No staged evidence was saved for this card."
         : "Stored evidence is missing or ambiguous. No other batch has been substituted." });
     } else {
-      details.createDiv({ text: `Plan reason: ${evidence.plan!.reason}` });
+      if (evidence.plan) details.createDiv({ text: `Plan reason: ${evidence.plan.reason}` });
       for (const fact of evidence.facts) {
         details.createDiv({ text: `${fact.id}: ${fact.statement}` });
         details.createEl("blockquote", { cls: "wikilm-evidence-quote", text: fact.quote });

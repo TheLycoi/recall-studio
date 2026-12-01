@@ -135,6 +135,21 @@ test('retry preserves old source findings and surfaces them during human export 
  }finally{f.store.close();}
 });
 
+test('durable drafts survive a later ready-status save failure and retry does not rewrite them',async()=>{
+ const f=await fixture(),write=f.adapter.write,error=console.error;let failed=false;
+ f.adapter.write=async(p,t)=>{const h=JSON.parse(t).highlights[0];if(!failed&&h?.generation?.committed&&h.status==='ready'){failed=true;throw Error('synthetic ready-status save failure');}await write(p,t);};console.error=()=>{};
+ try{f.g.enqueue(f.h);await drain(f.g);assert.equal(f.h.cards.length,1,'already durable drafts must remain intact');assert.equal(f.h.status,'error');
+ const original=structuredClone(f.h.cards[0]);f.g.retry(f.h);await drain(f.g);assert.equal(f.h.status,'ready');assert.equal(f.calls.length,1);assert.deepEqual(f.h.cards[0],original);
+ }finally{console.error=error;f.store.close();}
+});
+
+for(const change of ['cli-path','existing-card-extra']) test(`pending writing is invalidated by ${change}`,async()=>{
+ const f=await fixture(),entered=deferred(),release=deferred();
+ if(change==='existing-card-extra')f.h.cards.push({id:'existing',highlightId:f.h.id,kind:'qa',front:'Existing question?',back:'Existing answer',text:'',extra:'old',status:'exported',edited:false,createdAt:'synthetic'});
+ f.backend.complete=async req=>{f.calls.push(req);entered.resolve();await release.promise;return response();};
+ try{f.g.enqueue(f.h);await entered.promise;if(change==='cli-path')f.settings.codexPath='/changed/codex';else f.h.cards[0].extra='newer edit';release.resolve();await drain(f.g);assert.equal(f.h.status,'error');assert.equal(f.h.cards.length,change==='cli-path'?0:1);}finally{release.resolve();f.store.close();}
+});
+
 test('changed human draft wording produces an evidence-review warning, not a fabricated verification badge',async()=>{
  const f=await fixture();try{f.g.enqueue(f.h);await drain(f.g);const c=f.h.cards[0];c.back='A human-edited answer.';
  const summary=m.summarizeExport([f.h],new Set([c.id]));assert.ok(summary.warnings.some(w=>w.reasons.some(r=>/evidence.*changed|wording.*evidence/i.test(r))));
