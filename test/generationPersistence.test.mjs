@@ -6,7 +6,7 @@ import Module from 'node:module';
 let InboxStore, Generator, LlmClient, makeHighlight;
 before(async()=>{
   globalThis.window??=globalThis;
-  const out=await build({stdin:{contents:`export {Generator} from './src/generator';export {InboxStore} from './src/store';export {LlmClient} from './src/llm';export {makeHighlight} from './src/model';`,resolveDir:process.cwd()},bundle:true,write:false,format:'cjs',platform:'node',external:['obsidian'],logLevel:'silent'});
+  const out=await build({stdin:{contents:`export {Generator} from './test/fixtures/legacyGenerator';export {InboxStore} from './src/store';export {LlmClient} from './src/llm';export {makeHighlight} from './src/model';`,resolveDir:process.cwd()},bundle:true,write:false,format:'cjs',platform:'node',external:['obsidian'],logLevel:'silent'});
   const m=new Module('generation-persistence');m.require=id=>id==='obsidian'?{Notice:class{},normalizePath:p=>p}:Module.createRequire(import.meta.url)(id);m._compile(out.outputFiles[0].text,'generation-persistence');({InboxStore,Generator,LlmClient,makeHighlight}=m.exports);
 });
 const prep={facts:[{id:'F1',statement:'Amber stores heat.',quote:'Amber stores heat.'}],plan:[{id:'P1',factIds:['F1'],entity:'Amber',aspect:'',value:'stores heat',reason:'Stated property'}],omissions:[],exclusions:[],conflicts:[]};

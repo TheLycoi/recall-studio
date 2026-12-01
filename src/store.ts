@@ -215,8 +215,12 @@ export class InboxStore {
     }), 400);
   }
 
-  async flush(): Promise<void> {
-    if (!this.loaded || this.readOnly || this.closed) return;
+  /** flush(true) acknowledges this snapshot's commit, not a globally clean Inbox. */
+  async flush(required = false): Promise<void> {
+    if (!this.loaded || this.readOnly || this.closed) {
+      if (required) throw new Error("Inbox storage is not writable. Changes remain in memory; reload after fixing storage.");
+      return;
+    }
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
       this.saveTimer = null;
@@ -224,30 +228,44 @@ export class InboxStore {
     const snapshot = JSON.stringify(this.data, null, 2);
     const revision = this.revision;
     const attempt = serializeInbox(this.app.vault.adapter, this.path, async () => {
-      if (this.closed || this.readOnly) return;
+      if (this.closed || this.readOnly) {
+        if (required) throw new Error("Inbox storage is not writable. The snapshot was not committed.");
+        return;
+      }
       const adapter = this.app.vault.adapter;
       const staged = `${this.path}.pending-${randomUUID()}`;
       const backup = `${this.path}.backup`;
       try {
         if (await adapter.exists(backup)) throw new Error("Inbox backup still exists; reload before saving.");
         await adapter.write(staged, snapshot);
-        if (this.closed || this.readOnly) return;
+        if (this.closed || this.readOnly) {
+          if (required) throw new Error("Inbox storage is not writable. The snapshot was not committed.");
+          return;
+        }
         // Obsidian's adapter refuses rename onto an existing destination.
         // Keep the previous file recoverable across the gap between renames.
         const existing = await adapter.exists(this.path);
-        if (this.closed || this.readOnly) return;
+        if (this.closed || this.readOnly) {
+          if (required) throw new Error("Inbox storage is not writable. The snapshot was not committed.");
+          return;
+        }
         const current = existing ? await adapter.read(this.path) : null;
         if (current !== this.persistedRaw) throw new Error("Inbox changed outside this store; reload before saving. Unsaved changes remain in memory.");
-        if (this.closed || this.readOnly) return;
+        if (this.closed || this.readOnly) {
+          if (required) throw new Error("Inbox storage is not writable. The snapshot was not committed.");
+          return;
+        }
         if (existing) await adapter.rename(this.path, backup);
         if (this.closed || this.readOnly) {
           if (existing && !(await adapter.exists(this.path))) await adapter.rename(backup, this.path);
+          if (required) throw new Error("Inbox storage is not writable. The snapshot was not committed.");
           return;
         }
         try {
           if (existing && await adapter.read(backup) !== this.persistedRaw) throw new Error("Inbox changed during save; the newer snapshot is preserved.");
           if (this.closed || this.readOnly) {
             if (existing && !(await adapter.exists(this.path))) await adapter.rename(backup, this.path);
+            if (required) throw new Error("Inbox storage is not writable. The snapshot was not committed.");
             return;
           }
           await adapter.rename(staged, this.path);

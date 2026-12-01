@@ -477,7 +477,10 @@ export class InboxView extends ItemView {
     if (h.generation) {
       const g = h.generation;
       const finding = auditFinding(g.finalAudit ?? g.audit);
-      left.createDiv({ cls: "wikilm-muted", text: `Generation ${g.phase} · ${g.preparation ? "Preparation saved" : "Preparation pending"} · ${g.drafts ? "Drafts saved privately" : "Writer pending"}` });
+      left.createDiv({ cls: "wikilm-muted", text: g.mode === "human-review"
+        ? g.committed ? "Drafts ready for your review · no AI quality approval" : "Single-request writer · progress saved for recovery"
+        : `Earlier generation ${g.phase} · ${g.preparation ? "Preparation saved" : "Preparation pending"} · ${g.drafts ? "Drafts saved privately" : "Writer pending"}` });
+      for (const item of g.omitted ?? []) left.createDiv({ cls: "wikilm-muted", text: `Not written: ${item.target}. ${item.reason}` });
       if (finding) left.createDiv({ cls: "wikilm-card-reason", text: finding });
       if (g.blocked?.length) {
         left.createDiv({ cls: "wikilm-card-reason", text: `${g.blocked.length} held for retry; not editable or exportable.` });

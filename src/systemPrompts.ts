@@ -1,11 +1,14 @@
 import { CARD_WRITING_METHOD } from "./writerMethod";
+import { BEST_PRINCIPLES, FLASHCARD_WRITER } from "./singlePassPrompts";
 
-export type PromptId = "method" | "reader" | "writer" | "grader";
-export type CardAgent = Exclude<PromptId, "method">;
+export type PromptId = "method" | "reader" | "writer" | "grader" | "principles" | "flashcards";
+export type CardAgent = "reader" | "writer" | "grader";
 export type SystemPromptOverrides = Partial<Record<PromptId, string>>;
 export const MAX_PROMPT_CHARS = 30000;
 
 export const DEFAULT_SYSTEM_PROMPTS: Record<PromptId, string> = {
+  principles: BEST_PRINCIPLES,
+  flashcards: FLASHCARD_WRITER,
   method: CARD_WRITING_METHOD,
   reader: `You are the reader subagent, not the flashcard writer.
 Read the supplied source-note snapshot before planning the highlighted passage. Identify its subject, terminology, explicit definitions, conditions and relationships. Record useful contextTerms with exact note quotes; these explain context and are not extra answer evidence. If no note snapshot is available, use only the supplied neighboring context and say no more than it supports.

@@ -266,8 +266,7 @@ export default class RecallPlugin extends Plugin {
       }
       // Persist explicit acceptance before transport; it is not a model verdict.
       this.store.touch();
-      await this.store.flush();
-      if (this.store.hasUnsavedChanges) throw new Error("Export acceptance was not saved. Fix inbox storage and retry.");
+      await this.store.flush(true);
       if (!unchanged()) throw new Error("The export selection or destination changed. Review it and export again.");
       this.exportTransport = withExportAcceptance(items, () => send(items)).finally(() => this.store.touch());
       await this.exportTransport;
@@ -367,8 +366,7 @@ export default class RecallPlugin extends Plugin {
       finalizeHighlights(rs.map(row => row.highlight));
       this.store.touch();
       new Notice(`Recall Studio: wrote ${p}. In Anki: File → Import.`, 8000);
-      await this.store.flush();
-      if (this.store.hasUnsavedChanges) throw new Error("The file was written, but its receipt was not saved. Fix inbox storage before retrying.");
+      await this.store.flush(true);
     }
   }
 

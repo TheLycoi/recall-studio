@@ -288,6 +288,7 @@ export function generationSourceKey(h: Highlight): string {
 }
 
 export function cardAuditLabel(c: Card, h?: Highlight): string {
+  if (c.humanReview) return "Draft for human review (no AI audit)";
   if (!c.generation) return "Audit unverified (no staged audit)";
   const a = c.generation.audit;
   if (h && a.sourceKey !== generationSourceKey(h)) return "Audit unverified (capture changed)";

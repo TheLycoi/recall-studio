@@ -8,7 +8,7 @@ let Generator, LlmClient, makeHighlight, makeCard, parseInboxJson, DeepSeekBacke
 let httpReply;
 let CodexBackend, OpenCodeBackend, toStrictSchema;
 before(async () => {
-  const out = await build({ stdin: { contents: `export {Generator} from './src/generator'; export {LlmClient} from './src/llm'; export {makeHighlight,makeCard} from './src/model'; export {parseInboxJson} from './src/inboxData'; export {DeepSeekBackend} from './src/deepseek'; export {CodexBackend,toStrictSchema} from './src/codex';export {OpenCodeBackend} from './src/opencode';`, resolveDir: process.cwd() }, bundle: true, write: false, format: 'cjs', platform: 'node', external: ['obsidian'], logLevel: 'silent' });
+  const out = await build({ stdin: { contents: `export {Generator} from './test/fixtures/legacyGenerator'; export {LlmClient} from './src/llm'; export {makeHighlight,makeCard} from './src/model'; export {parseInboxJson} from './src/inboxData'; export {DeepSeekBackend} from './src/deepseek'; export {CodexBackend,toStrictSchema} from './src/codex';export {OpenCodeBackend} from './src/opencode';`, resolveDir: process.cwd() }, bundle: true, write: false, format: 'cjs', platform: 'node', external: ['obsidian'], logLevel: 'silent' });
   const mod = new Module('generation-fixture');
   mod.require = id => id === 'obsidian' ? { Notice: class {}, requestUrl: async args=>httpReply(args) } : Module.createRequire(import.meta.url)(id);
   mod._compile(out.outputFiles[0].text, 'generation-fixture');

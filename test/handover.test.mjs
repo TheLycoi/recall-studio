@@ -38,7 +38,7 @@ before(async () => {
   globalThis.document ??= { body: element() };
   for (let i = 0; i < 2; i++) {
     const out = await build({
-      stdin: { contents: `export {default as RecallPlugin} from './src/main'; export {InboxStore} from './src/store'; export {Generator} from './src/generator'; export {LlmClient} from './src/llm'; export {makeHighlight} from './src/model';`, resolveDir: root },
+      stdin: { contents: `export {default as RecallPlugin} from './src/main'; export {InboxStore} from './src/store'; export {Generator} from './test/fixtures/legacyGenerator'; export {LlmClient} from './src/llm'; export {makeHighlight} from './src/model';`, resolveDir: root },
       bundle: true, write: false, platform: 'node', format: 'cjs', external: ['obsidian', '@codemirror/view'], logLevel: 'silent',
     });
     const stub = new Proxy({ Plugin: NativeLifecycle, TFile, TFolder, Notice: class { constructor(message) { notices.push(message); } hide() {} }, normalizePath: p => p, addIcon() {}, editorInfoField: {} }, { get: (o, k) => k in o ? o[k] : class {} });
@@ -176,6 +176,7 @@ test('live layout startup migrates only retired leaves and completes the real ge
     Object.assign(next.settings, { provider: 'codex', critiquePass: true, historyExamples: false, notifyWhenReady: false });
     next.llm.codex.complete = async request => {
       dispatches.push(request.label);
+      if (request.label === 'flashcards') return request.schema.parse({ cards: [{kind:'qa',front:'What does Amber store?',back:'heat',text:'',evidenceQuotes:[f.h.text]}],omitted:[] });
       if (request.label !== 'audit') return f.llm.codex.complete(request);
       const { cards } = JSON.parse(request.user);
       return request.schema.parse({ verdicts: cards.map((card, index) => (auditVerdict(card, { index, cardId: card.id, status: 'verified', reason: 'Synthetic supported card' }))) });
@@ -186,9 +187,7 @@ test('live layout startup migrates only retired leaves and completes the real ge
     await until(() => dispatches.length > 0 && next.generator.running.size === 0);
     assert.deepEqual(migrations, [['review-inbox-chat', 'review-inbox']]);
     assert.equal(f.files.has('study/recall-rules.md'), false);
-    assert.ok(dispatches.includes('preparation'));
-    assert.ok(dispatches.includes('grounded cards'));
-    assert.ok(dispatches.includes('audit'));
+    assert.deepEqual(dispatches, ['flashcards']);
     assert.equal(next.store.get(f.h.id).status, 'ready');
     assert.equal(next.store.get(f.h.id).cards.length, 1);
     next.unload();

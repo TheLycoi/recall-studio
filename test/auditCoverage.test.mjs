@@ -6,7 +6,7 @@ import Module from 'node:module';
 
 let m;
 before(async () => {
-  const out = await build({ stdin: { contents: `export * from './src/generation'; export * from './src/model'; export * from './src/qualityAcceptance'; export {Generator} from './src/generator'; export {LlmClient} from './src/llm'; export {parseInboxJson} from './src/inboxData'; export {schemaJson} from './src/jsonOut';`, resolveDir: process.cwd() }, bundle: true, write: false, platform: 'node', format: 'cjs', external: ['obsidian'], logLevel: 'silent' });
+  const out = await build({ stdin: { contents: `export * from './src/generation'; export * from './src/model'; export * from './src/qualityAcceptance'; export {Generator} from './test/fixtures/legacyGenerator'; export {LlmClient} from './src/llm'; export {parseInboxJson} from './src/inboxData'; export {schemaJson} from './src/jsonOut';`, resolveDir: process.cwd() }, bundle: true, write: false, platform: 'node', format: 'cjs', external: ['obsidian'], logLevel: 'silent' });
   const mod = new Module('audit-coverage');
   mod.require = id => id === 'obsidian' ? { Notice: class {}, requestUrl() { throw Error('Network forbidden'); } } : Module.createRequire(import.meta.url)(id);
   mod._compile(out.outputFiles[0].text, 'audit-coverage'); m = mod.exports;

@@ -102,6 +102,8 @@ export interface GenerationRepair {
 }
 export interface GenerationBatch {
   version: 1;
+  mode?: "human-review";
+  omitted?: { target: string; reason: string }[];
   /** New batch start only. Individual audit records retain their own runtime identity. */
   provenance?: GenerationProvenance;
   id: string;
@@ -134,6 +136,8 @@ export interface QualityAcceptance { version: 1; method: string; content: string
 
 export interface Card {
   id: string;
+  /** Source traceability for human-reviewed drafts, not an AI verification receipt. */
+  humanReview?: { batchId: string; evidenceQuotes: string[]; sourceKey: string; content: string };
   highlightId: string;
   kind: CardKind;
   /** Q&A front (question). Empty for cloze. */

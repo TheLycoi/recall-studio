@@ -65,6 +65,37 @@ after(() => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
+test("required snapshot saves refuse pre-load and closed stores instead of acknowledging a no-op", async () => {
+  const { app, files } = memoryVault({});
+  const store = new s.InboxStore(app, "wiki/_schema");
+  await assert.rejects(store.flush(true), /not writable/i);
+  await store.load();
+  store.close();
+  await assert.rejects(store.flush(true), /not writable/i);
+  assert.equal(files.size, 0);
+});
+
+test("a committed snapshot can leave a newer revision dirty without failing persistence", async () => {
+  const { app, files } = memoryVault({});
+  const store = new s.InboxStore(app, "wiki/_schema");
+  await store.load();
+  store.add(highlight("original", "ready", []));
+  const write = app.vault.adapter.write;
+  let injected = false;
+  app.vault.adapter.write = async (path, text) => {
+    await write(path, text);
+    if (!injected) { injected = true; store.add(highlight("newer", "ready", [])); }
+  };
+  try {
+    await store.flush();
+    assert.equal(store.hasUnsavedChanges, true);
+    assert.equal(JSON.parse(files.get(INBOX)).highlights.length, 1);
+    await store.flush();
+    assert.equal(store.hasUnsavedChanges, false);
+    assert.equal(JSON.parse(files.get(INBOX)).highlights.length, 2);
+  } finally { store.close(); }
+});
+
 test("renaming a folder moves active and archived references with path boundary protection", async () => {
   const { app } = memoryVault({});
   const store = new s.InboxStore(app, "wiki/_schema");

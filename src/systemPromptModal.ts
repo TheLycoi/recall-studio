@@ -4,6 +4,7 @@ import { DEFAULT_SYSTEM_PROMPTS, MAX_PROMPT_CHARS, systemPrompt, type PromptId }
 
 export const PROMPT_LABELS: Record<PromptId, string> = {
   method: "Shared writing method", reader: "Reader prompt", writer: "Writer prompt", grader: "Grader prompt",
+  principles: "Best principles", flashcards: "Flashcard writer",
 };
 
 export class SystemPromptModal extends Modal {
@@ -20,7 +21,7 @@ export class SystemPromptModal extends Modal {
   onOpen(): void {
     const root = this.contentEl;
     root.createEl("h2", { text: PROMPT_LABELS[this.id] });
-    root.createEl("p", { text: "Edit the instructions used by the existing card-writing pipeline. Source safeguards and response schemas remain fixed. Changes apply to new requests; pending results using older prompts are refused. No cards are rewritten by saving." });
+    root.createEl("p", { text: "New generation uses Best principles and Flashcard writer together in one request. You review the resulting drafts in Inbox. Source safeguards and response schemas remain fixed. Saving applies to new requests and invalidates pending results using older prompts; it does not rewrite cards." });
     let editor: TextAreaComponent;
     new Setting(root).setName("System instructions").addTextArea(t => {
       t.setValue(this.draft).onChange(value => { this.draft = value; });

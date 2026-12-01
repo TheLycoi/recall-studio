@@ -1,0 +1,142 @@
+import { before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import Module from 'node:module';
+import { fileURLToPath } from 'node:url';
+let m;
+const root = fileURLToPath(new URL('../', import.meta.url));
+before(async () => {
+  globalThis.window = { setTimeout: () => 0, clearTimeout() {} };
+  const out = await build({ stdin: { contents: `export {Generator} from './src/generator'; export {LlmClient} from './src/llm'; export {InboxStore} from './src/store'; export {makeHighlight} from './src/model'; export {parseInboxJson} from './src/inboxData'; export {resolveCardEvidence} from './src/cardEvidence'; export {summarizeExport} from './src/exportSummary';`, resolveDir: root }, bundle: true, write: false, format: 'cjs', platform: 'node', external: ['obsidian'], logLevel: 'silent' });
+  const mod = new Module('single-pass-tests');
+  mod.require = id => id === 'obsidian' ? { Notice: class {}, normalizePath: p => p } : Module.createRequire(import.meta.url)(id);
+  mod._compile(out.outputFiles[0].text, 'single-pass-tests');
+  m = mod.exports;
+});
+const source = 'The fictional Tovan alarm turns amber when pressure falls below 12 units.';
+const response = () => ({ cards: [{ kind: 'qa', front: 'Under what pressure condition does the Tovan alarm turn amber?', back: 'When pressure falls below 12 units.', text: '', evidenceQuotes: [source] }], omitted: [] });
+async function fixture() {
+  const files = new Map();
+  const adapter = { exists: async p => files.has(p), mkdir: async () => {}, read: async p => { assert.ok(files.has(p)); return files.get(p); }, write: async (p,t) => { files.set(p,t); }, rename: async (a,b) => { assert.ok(files.has(a)); assert.equal(files.has(b),false); files.set(b,files.get(a));files.delete(a); }, remove: async p => { files.delete(p); } };
+  const store = new m.InboxStore({vault:{adapter}}, 'synthetic'); await store.load();
+  const h = m.makeHighlight({sourcePath:'synthetic.md',sourceTitle:'Fictional test',text:source}); store.add(h);
+  const settings = { provider:'codex',codexModel:'synthetic',effort:'low',language:'',concurrency:1,notifyWhenReady:false };
+  const llm = new m.LlmClient(()=>settings), calls=[];
+  const backend = { async complete(req) { calls.push(req); return req.schema.parse(response()); } };
+  llm.codex=backend;
+  const plugin = {store,settings,llm,refreshStatusBar(){}};
+  const g=new m.Generator(plugin,{release:'synthetic-release'});
+  return {files,adapter,store,h,settings,llm,calls,backend,plugin,g};
+}
+async function drain(g) { while(g.pending.size) await Promise.all([...g.pending]); }
+test('public generation makes one source-evidenced writing request and publishes drafts for human review', async()=>{
+  const f=await fixture();
+  try {
+    f.g.enqueue(f.h); await drain(f.g);
+    assert.deepEqual(f.calls.map(r=>r.label),['flashcards']);
+    assert.equal(f.h.status,'ready'); assert.equal(f.h.cards.length,1);
+    assert.equal(f.h.cards[0].status,'pending'); assert.equal(f.h.cards[0].critiqueRan,undefined);
+    assert.equal(f.h.generation.mode,'human-review');
+    assert.deepEqual(f.h.cards[0].humanReview.evidenceQuotes,[source]);
+    assert.equal(f.h.cards[0].generation,undefined,'must not fabricate an AI audit');
+    assert.ok(f.calls[0].system.includes('Best principles')); assert.ok(f.calls[0].system.includes('Flashcard writer'));
+    for(const label of ['Task:','Context:','Constraints:','Output format:','Quality criteria:']) assert.equal(f.calls[0].system.split(label).length-1,2);
+    assert.equal(m.parseInboxJson(f.files.get(f.store.filePath)).ok,true);
+    assert.equal(m.resolveCardEvidence(f.h,f.h.cards[0]).state,'resolved');
+  } finally {f.store.close();}
+});
+
+function deferred() { let resolve; const promise=new Promise(r=>resolve=r); return {promise,resolve}; }
+
+test('unrelated changes during a snapshot save do not reject the generation checkpoint',async()=>{
+ const f=await fixture(),write=f.adapter.write; let injected=false;
+ f.adapter.write=async(p,t)=>{ await write(p,t); if(!injected){injected=true; const other=m.makeHighlight({sourcePath:'other.md',sourceTitle:'Other',text:'Unrelated.'});other.status='ready';f.store.add(other);} };
+ try {f.g.enqueue(f.h);await drain(f.g);assert.equal(f.h.status,'ready');assert.equal(f.calls.length,1);assert.equal(f.h.cards.length,1);await f.store.flush();assert.equal(f.store.hasUnsavedChanges,false);}finally{f.store.close();}
+});
+
+test('real persistence failures prevent provider dispatch and preserve existing cards',async()=>{
+ const f=await fixture(),error=console.error; f.adapter.write=async()=>{throw Error('synthetic disk full');};console.error=()=>{};
+ try{f.g.enqueue(f.h);await drain(f.g);assert.equal(f.calls.length,0);assert.equal(f.h.status,'error');assert.match(f.h.error,/disk full/);assert.equal(f.store.hasUnsavedChanges,true);}finally{console.error=error;f.store.close();}
+});
+
+for(const change of ['source','prompt','dismiss','unload']) test(`pending writing cannot publish after ${change} changes`,async()=>{
+ const f=await fixture(),entered=deferred(),release=deferred();
+ f.backend.complete=async(req)=>{f.calls.push(req);entered.resolve();await release.promise;return response();};
+ try{f.g.enqueue(f.h);await entered.promise;
+ if(change==='source') f.h.text+=' Changed.';
+ if(change==='prompt') f.settings.systemPrompts={flashcards:'Changed instructions'};
+ if(change==='dismiss') f.h.status='dismissed';
+ const stopping=change==='unload'?f.g.stop():null;
+ release.resolve();await drain(f.g);await stopping;
+ assert.equal(f.h.cards.length,0);assert.equal(f.calls.length,1);
+ assert.equal(f.h.status,change==='dismiss'?'dismissed':change==='unload'?'queued':'error');
+ }finally{release.resolve();f.store.close();}
+});
+
+for(const bad of ['outside-evidence','malformed-cloze','empty-answer']) test(`invalid output ${bad} is refused without an automatic model retry`,async()=>{
+ const f=await fixture();f.backend.complete=async(req)=>{f.calls.push(req);const r=response();
+ if(bad==='outside-evidence')r.cards[0].evidenceQuotes=['This statement is not in the highlight.'];
+ if(bad==='malformed-cloze')Object.assign(r.cards[0],{kind:'cloze',front:'',back:'',text:'The Tovan alarm {{c1::amber'});
+ if(bad==='empty-answer')r.cards[0].back='';return r;};
+ try{f.g.enqueue(f.h);await drain(f.g);assert.equal(f.h.status,'error');assert.equal(f.h.cards.length,0);assert.equal(f.calls.length,1);}finally{f.store.close();}
+});
+
+test('unknown writer outcome is not repeated on startup but explicit Retry permits it',async()=>{
+ const f=await fixture(); f.g.kick=()=>{};f.g.enqueue(f.h);f.h.generation.writingRequested=true;
+ try{await f.g.run(f.h);assert.equal(f.calls.length,0);assert.match(f.h.error,/outcome is unknown/);
+ const old=structuredClone(f.h.generation);f.g.retry(f.h);await f.g.run(f.h);assert.equal(f.calls.length,1);assert.deepEqual(f.h.generationHistory,[old]);assert.equal(f.h.status,'ready');}finally{f.store.close();}
+});
+
+test('retained writer output resumes without a second paid request or duplicated cards',async()=>{
+ const f=await fixture();f.g.kick=()=>{};f.g.enqueue(f.h);f.h.generation.writerOutput=response();f.h.generation.writingRequested=true;
+ try{await f.g.run(f.h);assert.equal(f.calls.length,0);assert.equal(f.h.cards.length,1);f.h.status='queued';await f.g.run(f.h);assert.equal(f.h.cards.length,1);
+ await f.store.flush();const reloaded=new m.InboxStore({vault:{adapter:f.adapter}},'synthetic');await reloaded.load();assert.deepEqual(reloaded.all()[0].cards,f.h.cards);reloaded.close();}finally{f.store.close();}
+});
+
+test('old multi-stage batches stay intact until an explicit retry starts the new writer',async()=>{
+ const f=await fixture();f.h.generation={version:1,id:'old',instruction:'',inputKey:'old-key',phase:'blocked',blocked:[{cardId:'old-draft',reasons:['Old storage failure']}],writingRequested:true};
+ const old=structuredClone(f.h.generation);
+ try{f.g.enqueue(f.h);await drain(f.g);assert.equal(f.calls.length,0);assert.deepEqual(f.h.generation,old);assert.match(f.h.error,/Earlier multi-stage/);
+ f.g.retry(f.h);await drain(f.g);assert.equal(f.calls.length,1);assert.deepEqual(f.h.generationHistory,[old]);assert.equal(f.h.cards.length,1);}finally{f.store.close();}
+});
+
+test('prompt payload keeps highlight separate from context and makes retired role prompts inert',async()=>{
+ const f=await fixture();f.h.noteContext={text:'Context-only threshold: 99 units.',truncated:false};
+ f.settings.systemPrompts={method:'RETIRED_METHOD',reader:'RETIRED_READER',writer:'RETIRED_WRITER',grader:'RETIRED_GRADER'};
+ try{f.g.enqueue(f.h);await drain(f.g);assert.equal(f.h.status,'ready');const req=f.calls[0],data=JSON.parse(req.user);assert.equal(data.highlight,source);assert.equal(data.context.note.text,f.h.noteContext.text);
+ assert.ok(!/RETIRED_/.test(req.system));assert.match(req.system,/general.knowledge/i);assert.match(req.system,/Only.*highlight/i);assert.equal(req.retryInvalidResponse,false);assert.equal(req.authorized(),false,'publication changes the authorized batch state');
+ }finally{f.store.close();}
+});
+
+test('unsupported targets can be omitted without holding independent supported cards',async()=>{
+ const f=await fixture();f.backend.complete=async req=>{f.calls.push(req);return {...response(),omitted:[{target:'alarm manufacturer',reason:'The highlight supplies no manufacturer.'}]};};
+ try{f.g.enqueue(f.h);await drain(f.g);assert.equal(f.h.status,'ready');assert.equal(f.h.generation.omitted.length,1);assert.equal(f.h.cards.length,1);assert.equal(f.h.generation.audit,undefined);}finally{f.store.close();}
+});
+
+test('failed final publication save rolls back visible drafts but retains the paid writer result',async()=>{
+ const f=await fixture(),write=f.adapter.write,error=console.error;let failed=false;
+ f.adapter.write=async(p,t)=>{if(!failed&&JSON.parse(t).highlights[0]?.generation?.committed){failed=true;throw Error('synthetic final save failure');}await write(p,t);};console.error=()=>{};
+ try{f.g.enqueue(f.h);await drain(f.g);assert.equal(f.h.status,'error');assert.equal(f.h.cards.length,0);assert.ok(f.h.generation.writerOutput);assert.equal(f.calls.length,1);
+ f.g.retry(f.h);await drain(f.g);assert.equal(f.h.status,'ready');assert.equal(f.h.cards.length,1);assert.equal(f.calls.length,1);}finally{console.error=error;f.store.close();}
+});
+
+test('two concurrent highlights each require one request and retain separate evidence',async()=>{
+ const f=await fixture();f.settings.concurrency=2;const other=m.makeHighlight({sourcePath:'second.md',sourceTitle:'Second',text:source});f.store.add(other);
+ try{f.g.enqueue(f.h);await drain(f.g);assert.equal(f.calls.length,2);assert.ok([f.h,other].every(h=>h.status==='ready'&&h.cards.length===1));assert.notEqual(f.h.cards[0].id,other.cards[0].id);}finally{f.store.close();}
+});
+
+
+test('retry preserves old source findings and surfaces them during human export review',async()=>{
+ const f=await fixture();
+ f.h.generation={version:1,id:'old-source-held',instruction:'',inputKey:'old',phase:'blocked',preparation:{facts:[],plan:[],exclusions:[],omissions:[],conflicts:[{kind:'insufficient',quote:source,reason:'A prior source qualification remains unresolved.'}]}};
+ const old=structuredClone(f.h.generation);
+ try{f.h.status='error';f.g.retry(f.h);await drain(f.g);assert.equal(f.h.status,'ready');assert.deepEqual(f.h.generationHistory,[old]);
+ const summary=m.summarizeExport([f.h],new Set([f.h.cards[0].id]));assert.ok(summary.warnings.some(w=>w.reasons.some(r=>r.includes('prior source qualification'))));
+ }finally{f.store.close();}
+});
+
+test('changed human draft wording produces an evidence-review warning, not a fabricated verification badge',async()=>{
+ const f=await fixture();try{f.g.enqueue(f.h);await drain(f.g);const c=f.h.cards[0];c.back='A human-edited answer.';
+ const summary=m.summarizeExport([f.h],new Set([c.id]));assert.ok(summary.warnings.some(w=>w.reasons.some(r=>/evidence.*changed|wording.*evidence/i.test(r))));
+ }finally{f.store.close();}
+});
