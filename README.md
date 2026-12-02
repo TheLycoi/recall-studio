@@ -1,6 +1,6 @@
 # Recall Studio
 
-Current beta: **0.1.31**.
+Current beta: **0.1.32**.
 
 Recall Studio turns captured note and PDF passages into source-linked flashcard
 drafts. Capture a passage, let it generate cards, edit or rewrite them, then
@@ -35,7 +35,7 @@ unchanged result triggers one repair attempt; a failed attempt preserves the
 original. A rewrite uses two model requests when clean and at most four when
 repair is needed. Unresolved source concerns must be addressed before rewriting.
 
-## Saved edit queue (unreleased)
+## Saved edit queue
 
 Star rewrites and editor Save-with-instruction requests are saved against their
 card before running. One worker processes them in submission order, including

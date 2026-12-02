@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.32 beta: saved card-edit queue
+
+- Save rapid rewrite instructions before processing them, with one FIFO worker shared across Inbox panes.
+- Retain the target card and instruction, suppress duplicate pending clicks, and expose Retry, Cancel and Clear finished controls.
+- Keep interrupted requests after restart without automatically repeating paid model calls. Preserve originals, source protections and unsaved drafts.
+- Build on 0.1.31 without changing its single-request generation, two editable prompts or checkpoint fix.
+
 ## 0.1.31 beta: single-request drafts and reliable checkpoints
 
 - Generate from one highlight with two editable instruction blocks: Best principles and Flashcard writer.
