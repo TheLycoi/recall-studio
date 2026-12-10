@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.33 beta: Inbox storage fix for the staged writer
+
+- Backport durable checkpoint saves onto 0.1.30. Concurrent changes no longer cause a false save failure; actual write failures still block progress.
+- Keep the 0.1.30 card-writing prompts and workflow. This release does not include the single-request writer or saved edit queue.
+
 ## 0.1.30 beta: remove unfinished Learn integration and repair failure boundaries
 
 Remove the unfinished LearnHarness pane, its commands, settings controls and

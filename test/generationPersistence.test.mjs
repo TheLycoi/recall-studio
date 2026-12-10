@@ -201,3 +201,26 @@ test('P2 export acceptance survives the real store without inventing a model che
     assert.deepEqual(saved.exportAcceptance,c.exportAcceptance);assert.deepEqual(saved.generation.audit,audit);assert.equal(saved.userCheck,undefined);
   } finally {f.store.close();reloaded?.close();}
 });
+
+
+test('a staged checkpoint succeeds when an unrelated capture changes during its disk write', async () => {
+  const f = await fixture();
+  const write = f.adapter.write;
+  let injected = false;
+  f.adapter.write = async (path, text) => {
+    await write(path, text);
+    if (!injected) {
+      injected = true;
+      f.store.add(makeHighlight({ sourcePath: 'other.md', sourceTitle: 'Other', text: 'An unrelated capture.' }));
+    }
+  };
+  try {
+    await f.g.run(f.h);
+    assert.equal(injected, true);
+    assert.equal(f.h.status, 'ready');
+    assert.deepEqual(f.calls, ['preparation', 'grounded cards', 'audit']);
+    const saved = JSON.parse(f.files.get(f.store.filePath));
+    assert.equal(saved.highlights.length, 2);
+    assert.equal(saved.highlights.find(h => h.id === f.h.id).cards.length, 1);
+  } finally { f.store.close(); }
+});

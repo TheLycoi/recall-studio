@@ -231,8 +231,10 @@ for(const stage of ['preparation','grounded cards','audit']) for(const action of
 });
 
 test('a read-only no-op flush is not a persisted checkpoint',async()=>{
-  const f=fixture();f.plugin.store.hasUnsavedChanges=true;await f.g.run(f.h);
-  assert.equal(f.calls.length,0);assert.equal(f.h.status,'error');assert.match(f.h.error,/not saved/);
+  const f=fixture();
+  f.plugin.store.flush=async(required)=>{if(required)throw Error('Inbox storage is not writable.');};
+  await f.g.run(f.h);
+  assert.equal(f.calls.length,0);assert.equal(f.h.status,'error');assert.match(f.h.error,/not writable/);
 });
 
 test('source conflict remains visible and cannot acquire verified status',async()=>{

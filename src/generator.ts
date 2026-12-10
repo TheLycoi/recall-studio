@@ -145,10 +145,8 @@ export class Generator {
       const attempt = this.saving.then(async () => {
         assertCurrent();
         this.plugin.store.touch();
-        await this.plugin.store.flush();
+        await this.plugin.store.flush(true);
         assertCurrent();
-        // Dirty after a no-op (read-only/closed) save is not a durable stage.
-        if (this.plugin.store.hasUnsavedChanges) throw new Error("Generation checkpoint was not saved. Fix inbox storage and retry.");
       });
       this.saving = attempt.catch(() => {});
       await attempt;
@@ -392,8 +390,7 @@ export class Generator {
       if (rollback || !superseded) this.plugin.store.touch();
       if (rollback && !this.stopped) {
         try {
-          await this.plugin.store.flush();
-          if (this.plugin.store.hasUnsavedChanges) throw new Error("Rollback was not saved.");
+          await this.plugin.store.flush(true);
         } catch (saveError) {
           if (!superseded) { h.status = "error"; h.error = `Stale generation removed in memory, but saving failed: ${describeError(saveError)}`; }
           new Notice("Recall Studio: stale generation could not be removed from storage. Changes remain in memory; fix storage and retry.");
