@@ -1,3 +1,4 @@
+import { HighlightCardsOut, humanSettingsKey, humanWriterSystem, validateHighlightCards, type HighlightCards } from "./singlePass";
 import { MAX_REWRITE_CARDS, rewriteCandidates } from "./explicitRewrite";
 import { lintCard } from "./lint";
 import { AssessmentFields, cardChecks } from "./qualityAcceptance";
@@ -227,6 +228,27 @@ export class LlmClient {
     });
     assertAuthorized(authorization);
     return result;
+  }
+
+  /** One highlight, two instruction blocks, one provider request; no AI publication gate. */
+  async writeHighlight(h: Highlight, existing: Card[], instruction: string, authorized?: () => boolean): Promise<HighlightCards> {
+    const settings = this.getSettings();
+    const key = humanSettingsKey(settings);
+    const current = this.requestAuthorization(() => humanSettingsKey(this.getSettings()) === key && (!authorized || authorized()));
+    const request = {
+      system: humanWriterSystem(settings),
+      user: JSON.stringify({ highlight_id: h.id, highlight: h.text,
+        source_ref: { path: h.sourcePath, title: h.sourceTitle, line: h.line, page: h.page, subpath: h.subpath },
+        context: { heading: h.heading, before: h.before, after: h.after, note: h.noteContext },
+        instruction, requested_format: "Follow the explicit instruction; otherwise choose qa or cloze for the clearest retrieval.",
+        language: settings.language, existing_cards: existing.map(cardData) }),
+      schema: HighlightCardsOut, label: "flashcards", maxTokens: 8000,
+      retryInvalidResponse: false, authorized: current, ...agentRoute(settings, "writer"),
+    };
+    assertAuthorized(request);
+    const result = await this.backend().complete(request);
+    assertAuthorized(request);
+    return validateHighlightCards(result, h);
   }
 
   /** "write cards": one highlight (plus context) in, a handful of cards out. */

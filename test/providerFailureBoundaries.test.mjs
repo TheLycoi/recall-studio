@@ -12,7 +12,7 @@ const settings = provider => ({ provider, effort: 'low', codexPath: '/synthetic/
 const req = () => ({ system: 'Synthetic', user: 'Synthetic', schema: z.object({ ready: z.boolean() }), label: 'probe', maxTokens: 10 });
 const tick = () => new Promise(r => setImmediate(r));
 before(async () => {
-  const out = await build({ stdin: { contents: `export { DeepSeekBackend } from './src/deepseek'; export { CodexBackend } from './src/codex'; export { OpenCodeBackend } from './src/opencode'; export { LlmClient } from './src/llm'; export { Generator } from './src/generator'; export { makeHighlight } from './src/model';`, resolveDir: root }, bundle: true, write: false, format: 'cjs', platform: 'node', external: ['obsidian'], logLevel: 'silent' });
+  const out = await build({ stdin: { contents: `export { DeepSeekBackend } from './src/deepseek'; export { CodexBackend } from './src/codex'; export { OpenCodeBackend } from './src/opencode'; export { LlmClient } from './src/llm'; export { Generator } from './test/fixtures/legacyGenerator'; export { makeHighlight } from './src/model';`, resolveDir: root }, bundle: true, write: false, format: 'cjs', platform: 'node', external: ['obsidian'], logLevel: 'silent' });
   const fs = { constants: { X_OK: 1 }, accessSync() {}, mkdirSync() {}, writeFileSync() {}, mkdtempSync: () => '/synthetic/scratch', rmSync() {}, readFileSync() { throw Error('No synthetic cache'); } };
   const cp = {
     execFileSync() { throw Error('Real external execution forbidden'); },

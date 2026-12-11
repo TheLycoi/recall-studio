@@ -9,7 +9,7 @@ const forbiddenNetwork = () => { throw Error('Network forbidden in synthetic gro
 before(async t => {
   t.mock.method(globalThis, 'fetch', forbiddenNetwork);
   const out = await build({ stdin: { contents: `
-    export { Generator } from './src/generator';
+    export { Generator } from './test/fixtures/legacyGenerator';
     export { LlmClient } from './src/llm';
     export { GroundedCardsOut, validatePreparation, validateDrafts, validateAudit,
       renderedCardReviews, generationSourceKey, cardAuditContent } from './src/generation';

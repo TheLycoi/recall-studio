@@ -4,6 +4,7 @@ import { generationSourceKey, sourceConcernsForCard } from "./generation";
 import { unacceptedChecks } from "./qualityAcceptance";
 import { lintCard, LINT_LABELS } from "./lint";
 import { countClozes } from "./util";
+import { humanReviewWarnings } from "./singlePass";
 
 /** Keep recorded concerns, not lifecycle messages or positive certification. */
 export function auditFinding(audit?: Pick<GenerationAuditRecord, "status" | "reason">): string {
@@ -23,6 +24,7 @@ export function exportSelectionKey(items: ExportItem[], settings: unknown, cross
   return JSON.stringify([settings, items.map(({ card, highlight }) => [
     card.id, highlight.id, cardContent(card, highlight), generationSourceKey(highlight),
     card.status, highlight.status, highlight.archived, card.generation, card.userCheck, card.qualityAcceptance, card.critiqueReason,
+    card.humanReview, humanReviewWarnings(card, highlight),
     sourceConflictFindings(card, highlight),
     [...(crossInterference.get(card.id) ?? [])].sort(),
   ])]);
@@ -53,6 +55,7 @@ export function summarizeExport(
     tasks += card.kind === "qa" ? 1 : countClozes(card.text);
     const lint = lintCard(card, highlight, highlight.cards.filter(c => c.id !== card.id && c.status !== "deleted"));
     const reasons = new Set<string>();
+    for (const reason of humanReviewWarnings(card, highlight)) reasons.add(reason);
     for (const checkId of unacceptedChecks(card, highlight, [...lint.failures, ...lint.warnings])) {
       const id = checkId as keyof typeof LINT_LABELS;
       const policy = id === "card-long" || id === "qa-answer-long" ? " (product style policy)" : "";

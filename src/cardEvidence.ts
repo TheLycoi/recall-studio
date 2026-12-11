@@ -1,4 +1,5 @@
 import type { Card, GenerationPreparation, Highlight } from "./model";
+import { generationSourceKey } from "./generation";
 
 export interface CardEvidence {
   state: "resolved" | "legacy" | "missing";
@@ -8,6 +9,12 @@ export interface CardEvidence {
 
 /** Fact and plan IDs are local to a batch, including retained historical batches. */
 export function resolveCardEvidence(highlight: Highlight, card: Card): CardEvidence {
+  if (card.humanReview) {
+    const evidence = card.humanReview;
+    if (evidence.sourceKey !== generationSourceKey(highlight) || !evidence.evidenceQuotes.length
+      || evidence.evidenceQuotes.some(q => !q.trim() || !highlight.text.includes(q))) return { state: "missing", facts: [] };
+    return { state: "resolved", facts: evidence.evidenceQuotes.map((quote, i) => ({ id: `quote-${i + 1}`, statement: quote, quote })) };
+  }
   const generation = card.generation;
   if (!generation) return { state: "legacy", facts: [] };
   const batches = [highlight.generation, ...(highlight.generationHistory ?? [])]

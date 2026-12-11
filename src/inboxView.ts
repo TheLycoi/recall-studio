@@ -477,7 +477,10 @@ export class InboxView extends ItemView {
     if (h.generation) {
       const g = h.generation;
       const finding = auditFinding(g.finalAudit ?? g.audit);
-      left.createDiv({ cls: "wikilm-muted", text: `Generation ${g.phase} · ${g.preparation ? "Preparation saved" : "Preparation pending"} · ${g.drafts ? "Drafts saved privately" : "Writer pending"}` });
+      left.createDiv({ cls: "wikilm-muted", text: g.mode === "human-review"
+        ? g.committed ? "Drafts ready for your review · no AI quality approval" : "Single-request writer · progress saved for recovery"
+        : `Earlier generation ${g.phase} · ${g.preparation ? "Preparation saved" : "Preparation pending"} · ${g.drafts ? "Drafts saved privately" : "Writer pending"}` });
+      for (const item of g.omitted ?? []) left.createDiv({ cls: "wikilm-muted", text: `Not written: ${item.target}. ${item.reason}` });
       if (finding) left.createDiv({ cls: "wikilm-card-reason", text: finding });
       if (g.blocked?.length) {
         left.createDiv({ cls: "wikilm-card-reason", text: `${g.blocked.length} held for retry; not editable or exportable.` });
@@ -529,7 +532,7 @@ export class InboxView extends ItemView {
 
     // Right column: the cards.
     const right = row.createDiv({ cls: "wikilm-cards" });
-    const cards = liveCards(h);
+    const cards = liveCards(h).filter(c => !(h.status === "generating" && c.humanReview?.batchId === h.generation?.id));
     if (h.status === "queued" || h.status === "generating") {
       right.createDiv({ cls: "wikilm-muted wikilm-cards-empty", text: `Generation ${h.generation?.phase ?? "writing"} in the background…` });
     } else if (cards.length === 0) {
@@ -697,7 +700,7 @@ export class InboxView extends ItemView {
         ? "No staged evidence was saved for this card."
         : "Stored evidence is missing or ambiguous. No other batch has been substituted." });
     } else {
-      details.createDiv({ text: `Plan reason: ${evidence.plan!.reason}` });
+      if (evidence.plan) details.createDiv({ text: `Plan reason: ${evidence.plan.reason}` });
       for (const fact of evidence.facts) {
         details.createDiv({ text: `${fact.id}: ${fact.statement}` });
         details.createEl("blockquote", { cls: "wikilm-evidence-quote", text: fact.quote });

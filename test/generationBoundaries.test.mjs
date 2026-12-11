@@ -16,7 +16,7 @@ const notices = [];
 before(async () => {
   globalThis.window = { setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame() {} };
   const out = await build({ stdin: { contents: `
-export { Generator } from './src/generator';
+export { Generator } from './test/fixtures/legacyGenerator';
 export { LlmClient, describeError } from './src/llm';
 export { CodexBackend } from './src/codex';
 export { InboxStore } from './src/store';

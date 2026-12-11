@@ -59,6 +59,19 @@ test('Evidence displays exact quotes and plan reasons from the card’s own hist
   assert.deepEqual(h,before);
 });
 
+test('human-reviewed drafts render their exact evidence without claiming an AI audit',()=>{
+ const {root,h,c,v}=fixture();c.humanReview={batchId:'g',evidenceQuotes:[h.text],sourceKey:generationSourceKey(h),content:cardAuditContent(c)};
+ const before=structuredClone(h);v.renderCard(root,h,c);const text=labels(root);
+ assert.match(text,/Evidence/);assert.match(text,/Amber stores heat\./);assert.doesNotMatch(text,/No staged evidence|Audit verified/);assert.deepEqual(h,before);
+});
+
+test('new drafts stay out of the editable Inbox until their snapshot is durable',()=>{
+ const {root,h,c,v}=fixture();c.humanReview={batchId:'g',evidenceQuotes:[h.text],sourceKey:generationSourceKey(h),content:cardAuditContent(c)};
+ h.generation={version:1,mode:'human-review',id:'g',instruction:'',inputKey:'synthetic',phase:'complete',committed:true,omitted:[{target:'manufacturer',reason:'No evidence in the highlight.'}]};
+ h.status='generating';v.renderHighlight(root,h);assert.doesNotMatch(labels(root),/What does Amber store/);
+ h.status='ready';const ready=element();v.renderHighlight(ready,h);assert.match(labels(ready),/What does Amber store/);assert.match(labels(ready),/No evidence in the highlight/);assert.doesNotMatch(labels(ready),/Preparation pending/);
+});
+
 function fixture(){const root=element();const h=makeHighlight({sourcePath:'synthetic.md',sourceTitle:'Synthetic',text:'Amber stores heat.',status:'ready'});const c=makeCard(h.id,{kind:'qa',front:'What does Amber store?',back:'heat'});h.cards=[c];const v=new InboxView({contentEl:root},{settings:{lintMode:'badge'},store:{all:()=>[h]},app:{}});return {root,h,c,v};}
 for(const status of ['unverified','failed'])test(`Inbox retains ${status} findings after wording and capture changes without status labels`,()=>{
   const {root,h,c,v}=fixture();c.generation={batchId:'g1',planId:'P1',factIds:['F1'],audit:{status,reason:'Concrete finding',content:cardAuditContent(c),sourceKey:generationSourceKey(h)}};

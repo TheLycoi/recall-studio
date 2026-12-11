@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 before(async () => {
   globalThis.window ??= globalThis;
   const out = await build({
-    stdin: { contents: `export {default as RecallPlugin} from './src/main'; export {InboxStore} from './src/store'; export {Generator} from './src/generator'; export {LlmClient} from './src/llm'; export {makeHighlight} from './src/model';`, resolveDir: root },
+    stdin: { contents: `export {default as RecallPlugin} from './src/main'; export {InboxStore} from './src/store'; export {Generator} from './test/fixtures/legacyGenerator'; export {LlmClient} from './src/llm'; export {makeHighlight} from './src/model';`, resolveDir: root },
     bundle: true, write: false, format: 'cjs', platform: 'node',
     external: ['obsidian', '@codemirror/view'], logLevel: 'silent',
   });

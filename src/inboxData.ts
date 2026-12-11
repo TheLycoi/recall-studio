@@ -18,6 +18,7 @@ const CardRecord = z.object({
   bloom: z.string().optional(), critiqueRan: z.boolean().optional(),
   lintFailures: z.array(z.string()).optional(), lintWarnings: z.array(z.string()).optional(),
   qualityAcceptance: QualityAcceptanceOut.optional(),
+  humanReview: z.object({ batchId: z.string().min(1), evidenceQuotes: z.array(z.string().min(1)).min(1), sourceKey: z.string(), content: z.string() }).optional(),
   userCheck: z.object({ content: z.string(), at: z.string(), issues: z.array(z.string()) }).optional(),
   exportAcceptance: z.object({ content: z.string(), at: z.string(), issues: z.array(z.string()) }).optional(),
   generation: z.object({
@@ -33,6 +34,8 @@ const AuditRecord = z.object({
 const HeldFindings = z.array(z.object({ cardId: z.string(), reasons: z.array(z.string()) }));
 const BatchRecord = z.object({
   version: z.literal(1), id: z.string(), instruction: z.string(), inputKey: z.string(),
+  mode: z.literal("human-review").optional(),
+  omitted: z.array(z.object({ target: z.string(), reason: z.string().min(1) })).optional(),
   provenance: GenerationProvenanceOut.optional(),
   phase: z.enum(["preparing", "writing", "auditing", "repairing", "rechecking", "blocked", "complete"]),
   preparation: PreparationOut.optional(), drafts: z.array(CardRecord).optional(),

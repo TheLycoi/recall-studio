@@ -8,7 +8,7 @@ import Module from 'node:module';
 
 let m;
 before(async () => {
-  const out = await build({ stdin: { contents: `export { Generator } from './src/generator'; export { LlmClient } from './src/llm'; export { makeCard, makeHighlight } from './src/model'; export { CodexBackend, toStrictSchema } from './src/codex'; export * from './src/generation'; export { lintCard } from './src/lint';`, resolveDir: process.cwd() }, bundle: true, write: false, format: 'cjs', platform: 'node', external: ['obsidian'], logLevel: 'silent' });
+  const out = await build({ stdin: { contents: `export { Generator } from './test/fixtures/legacyGenerator'; export { LlmClient } from './src/llm'; export { makeCard, makeHighlight } from './src/model'; export { CodexBackend, toStrictSchema } from './src/codex'; export * from './src/generation'; export { lintCard } from './src/lint';`, resolveDir: process.cwd() }, bundle: true, write: false, format: 'cjs', platform: 'node', external: ['obsidian'], logLevel: 'silent' });
   const mod = new Module('card-quality-rubric');
   mod.require = id => id === 'obsidian' ? { Notice: class {}, requestUrl() { throw Error('Network forbidden'); } } : Module.createRequire(import.meta.url)(id);
   mod._compile(out.outputFiles[0].text, 'card-quality-rubric');

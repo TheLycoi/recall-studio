@@ -10,7 +10,7 @@ before(async () => {
   globalThis.window ??= globalThis;
   window.requestAnimationFrame ??= callback => setImmediate(callback);
   window.cancelAnimationFrame ??= handle => clearImmediate(handle);
-  const out = await build({stdin:{contents:`export {InboxView} from './src/inboxView'; export {makeHighlight,makeCard} from './src/model'; export {RECALL_COMMANDS} from './src/commands'; export {Generator} from './src/generator'; export {LlmClient} from './src/llm';`,resolveDir:process.cwd()},bundle:true,write:false,format:'cjs',platform:'node',external:['obsidian'],logLevel:'silent'});
+  const out = await build({stdin:{contents:`export {InboxView} from './src/inboxView'; export {makeHighlight,makeCard} from './src/model'; export {RECALL_COMMANDS} from './src/commands'; export {Generator} from './test/fixtures/legacyGenerator'; export {LlmClient} from './src/llm';`,resolveDir:process.cwd()},bundle:true,write:false,format:'cjs',platform:'node',external:['obsidian'],logLevel:'silent'});
   const mod = new Module('inbox-view');
   class Menu { constructor(){ this.items=[];lastMenu=this; } addItem(fn){const item={setTitle(t){this.title=t;return this;},setIcon(){return this;},setDisabled(){return this;},onClick(cb){this.click=cb;return this;}};fn(item);this.items.push(item);} showAtMouseEvent(){} }
   const obsidian = new Proxy({ItemView:class {constructor(leaf){this.contentEl=leaf.contentEl;} registerDomEvent(){}},setIcon(){},Menu,Notice:class {constructor(message){notices.push(message);}}}, {get:(o,k)=>o[k] ?? class {}});

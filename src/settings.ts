@@ -1,5 +1,5 @@
 import { CODEX_FALLBACK_MODELS, modelOptions } from "./modelRoles";
-import type { SystemPromptOverrides, PromptId } from "./systemPrompts";
+import type { SystemPromptOverrides } from "./systemPrompts";
 import { PROMPT_LABELS, SystemPromptModal } from "./systemPromptModal";
 import { DEEPSEEK_FALLBACK_MODELS } from "./deepseekModels";
 import { OPENCODE_FALLBACK_MODELS } from "./opencode";
@@ -184,17 +184,9 @@ export class RecallSettingTab extends PluginSettingTab {
     const s = this.plugin.settings;
     const save = () => void this.plugin.saveSettings();
 
-    new Setting(containerEl).setName("Agents").setHeading();
-    const split = s.modelMode === "split";
-    new Setting(containerEl).setName("Model mode")
-      .setDesc("Use one model for every stage, or separate reader, main writer and grader models. Unified keeps your saved role choices.")
-      .addDropdown(d => d.addOptions({ unified: "Unified model", split: "Strong / Cheap" })
-        .setValue(split ? "split" : "unified").onChange(value => {
-          s.modelMode = value === "split" ? "split" : "unified";
-          save();
-          this.display();
-        }));
-    if (split) new Setting(containerEl).setName("Model roles").setDesc("Cheap is the reader: it reads the source note and plans supported targets. Strong is the main writer and repairs drafts. The independent Grader checks the original evidence. These use the existing preparation, writing and audit stages, with no extra model call. Unset secondary models inherit Strong.");
+    new Setting(containerEl).setName("Writer").setHeading();
+    new Setting(containerEl).setName("Human review").setDesc("Each highlight uses one writing request with 20 Rules and Flashcard Writer. Review the drafts in Inbox before explicit export. Earlier role choices are preserved for older card actions, not new generation.");
+
 
     new Setting(containerEl)
       .setName("Provider")
@@ -242,7 +234,7 @@ export class RecallSettingTab extends PluginSettingTab {
       const options = modelOptions(s.knownModels, s.deepseekModel, DEEPSEEK_FALLBACK_MODELS);
       const known = s.knownModels.length;
       const custom = new Setting(containerEl)
-        .setName(split ? "Strong model: type an id" : "Model: type an id")
+        .setName("Model: type an id")
         .setDesc("For a model the list does not show.")
         .addText((t) =>
           t.setPlaceholder("model id").onChange((v) => {
@@ -252,7 +244,7 @@ export class RecallSettingTab extends PluginSettingTab {
           }),
         );
       const row = new Setting(containerEl)
-        .setName(split ? "Strong model" : "Model")
+        .setName("Model")
         .setDesc(
           `Model id sent to api.deepseek.com. Unified uses it for every stage; Strong / Cheap uses it for writing and repairs; the Grader inherits it unless overridden. ${known > 0 ? `${known} model${known === 1 ? "" : "s"} listed by the last Test.` : "Click Test to load the list."}`,
         )
@@ -288,7 +280,7 @@ export class RecallSettingTab extends PluginSettingTab {
       const options = modelOptions(s.knownModels, s.opencodeModel, OPENCODE_FALLBACK_MODELS);
       const known = s.knownModels.length;
       const custom = new Setting(containerEl)
-        .setName(split ? "Strong model: type an id" : "Model: type an id")
+        .setName("Model: type an id")
         .setDesc("For a model the list does not show.")
         .addText((t) =>
           t.setPlaceholder("provider/model").onChange((v) => {
@@ -298,7 +290,7 @@ export class RecallSettingTab extends PluginSettingTab {
           }),
         );
       const row = new Setting(containerEl)
-        .setName(split ? "Strong model" : "Model")
+        .setName("Model")
         .setDesc(
           `Model id in the provider/model form \`opencode models\` prints, e.g. deepseek/deepseek-flash. A model from a keyed provider is listed only once that provider has a key, so it can be missing before you sign in. ${known > 0 ? `${known} model${known === 1 ? "" : "s"} listed by the last Test.` : "Click Test to load the list."}`,
         )
@@ -334,7 +326,7 @@ export class RecallSettingTab extends PluginSettingTab {
       const options = modelOptions(s.knownModels, s.codexModel, CODEX_FALLBACK_MODELS);
       const known = s.knownModels.length;
       const custom = new Setting(containerEl)
-        .setName(split ? "Strong model: type an id" : "Model: type an id")
+        .setName("Model: type an id")
         .setDesc("For a model the list does not show.")
         .addText((t) =>
           t.setPlaceholder("model id").onChange((v) => {
@@ -344,7 +336,7 @@ export class RecallSettingTab extends PluginSettingTab {
           }),
         );
       const row = new Setting(containerEl)
-        .setName(split ? "Strong model" : "Model")
+        .setName("Model")
         .setDesc(
           `Model slug passed to codex exec. Unified uses it for every stage; Strong / Cheap uses it for writing and repairs; the Grader inherits it unless overridden. ${known > 0 ? `${known} model${known === 1 ? "" : "s"} listed by the last Test.` : "Click Test to load the list."}`,
         )
@@ -365,7 +357,7 @@ export class RecallSettingTab extends PluginSettingTab {
     }
 
     new Setting(containerEl)
-      .setName(split ? "Strong effort" : "Effort")
+      .setName("Effort")
       .setDesc(
         s.provider === "deepseek"
           ? "How much reasoning DeepSeek spends per call. It accepts low, high and max; medium and xhigh both land on high, which is the level the API maps them to. Thinking is always on."
@@ -383,83 +375,14 @@ export class RecallSettingTab extends PluginSettingTab {
           }),
       );
 
-    if (split) {
-      const cheap = s.cheapModels?.[s.provider] ?? "";
-      const fallback = s.provider === "deepseek" ? DEEPSEEK_FALLBACK_MODELS : s.provider === "opencode" ? OPENCODE_FALLBACK_MODELS : CODEX_FALLBACK_MODELS;
-      const setCheap = (value: string) => {
-        s.cheapModels = { ...s.cheapModels };
-        if (value.trim()) s.cheapModels[s.provider] = value.trim();
-        else delete s.cheapModels[s.provider];
-        save();
-      };
-      const cheapCustom = new Setting(containerEl).setName("Cheap model: type an id")
-        .setDesc("An exact model id for the selected provider. Clear it to inherit Strong.")
-        .addText(t => t.setValue(cheap).setPlaceholder("model id").onChange(setCheap));
-      const cheapRow = new Setting(containerEl).setName("Cheap model")
-        .setDesc("The reader uses this model to inspect the captured note context and identify terms, definitions and supported targets. No cost or quality ranking is implied by the role name.")
-        .addDropdown(d => {
-          d.addOption("", "Same as Strong");
-          for (const model of modelOptions(s.knownModels, cheap, fallback)) d.addOption(model, model);
-          d.addOption(CUSTOM_MODEL, "Other…");
-          d.setValue(cheap).onChange(value => {
-            if (value === CUSTOM_MODEL) { cheapCustom.settingEl.show(); return; }
-            setCheap(value); this.display();
-          });
-        });
-      containerEl.insertBefore(cheapRow.settingEl, cheapCustom.settingEl);
-      cheapCustom.settingEl.hide();
-      new Setting(containerEl).setName("Cheap effort")
-        .setDesc("Overrides Strong effort for the reader and planning. OpenCode uses model-id variants instead; the selected provider's supported levels still apply.")
-        .addDropdown(d => d.addOptions({ "": "Same as Strong", low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" })
-          .setValue(s.cheapEffort ?? "").onChange(value => {
-            if (value) s.cheapEffort = value as Effort;
-            else delete s.cheapEffort;
-            save();
-          }));
-    }
-
-    if (split) {
-      const grader = s.graderModels?.[s.provider] ?? "";
-      const fallback = s.provider === "deepseek" ? DEEPSEEK_FALLBACK_MODELS : s.provider === "opencode" ? OPENCODE_FALLBACK_MODELS : CODEX_FALLBACK_MODELS;
-      const setGrader = (value: string) => {
-        s.graderModels = { ...s.graderModels };
-        if (value.trim()) s.graderModels[s.provider] = value.trim();
-        else delete s.graderModels[s.provider];
-        save();
-      };
-      const custom = new Setting(containerEl).setName("Grader model: type an id")
-        .setDesc("An exact model id for this provider. Clear it to inherit Strong.")
-        .addText(t => t.setValue(grader).onChange(setGrader));
-      const row = new Setting(containerEl).setName("Grader model")
-        .setDesc("Independent source and retrieval-quality checks, including the final recheck. Research is confined to supplied source material, not web browsing.")
-        .addDropdown(d => {
-          d.addOption("", "Same as Strong");
-          for (const model of modelOptions(s.knownModels, grader, fallback)) d.addOption(model, model);
-          d.addOption(CUSTOM_MODEL, "Other…");
-          d.setValue(grader).onChange(value => {
-            if (value === CUSTOM_MODEL) { custom.settingEl.show(); return; }
-            setGrader(value); this.display();
-          });
-        });
-      containerEl.insertBefore(row.settingEl, custom.settingEl);
-      custom.settingEl.hide();
-      new Setting(containerEl).setName("Grader effort")
-        .setDesc("Overrides Strong effort for grading. OpenCode uses model-id variants instead.")
-        .addDropdown(d => d.addOptions({ "": "Same as Strong", low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" })
-          .setValue(s.graderEffort ?? "").onChange(value => {
-            if (value) s.graderEffort = value as Effort; else delete s.graderEffort;
-            save();
-          }));
-    }
-
     new Setting(containerEl).setName("System prompts").setHeading();
-    for (const id of Object.keys(PROMPT_LABELS) as PromptId[]) {
+    for (const id of Object.keys(PROMPT_LABELS) as (keyof typeof PROMPT_LABELS)[]) {
       new Setting(containerEl).setName(PROMPT_LABELS[id])
-        .setDesc(id === "method" ? "Shared rules for every card-writing stage, including accuracy and the one-sentence default." : "Instructions for this role within the existing workflow.")
+        .setDesc(id === "twentyRules" ? "Source-only formulation principles used in the single writing request." : "Select, phrase and format drafts for human review in the same request.")
         .addButton(b => b.setButtonText("Open prompt").onClick(() => new SystemPromptModal(this.app, this.plugin, id).open()));
     }
-    new Setting(containerEl).setName("Reader note context")
-      .setDesc("New Markdown captures include up to 24,000 characters of the source body, excluding frontmatter. Long notes use a window around the selection; PDF captures use available page text. This snapshot is stored in Recall Studio and sent to the configured reader and grader. Older captures use their saved neighboring context. Only the highlight supplies answers.");
+    new Setting(containerEl).setName("Writer note context")
+      .setDesc("New Markdown captures include up to 24,000 characters of the source body, excluding frontmatter. Long notes use a window around the selection; PDF captures use available page text. This snapshot is stored in Recall Studio and sent to the configured writer for disambiguation only. Older captures use their saved neighboring context. Only the highlight supplies answers.");
 
     new Setting(containerEl)
       .setName("Context window (characters)")
@@ -496,8 +419,8 @@ export class RecallSettingTab extends PluginSettingTab {
         }),
       );
 
-    new Setting(containerEl).setName("Automatic source checks")
-      .setDesc("New cards receive automatic source checks, one bounded repair attempt and a recheck when needed. Unresolved drafts stay held for explicit Retry. These checks are not proof of truth; review your cards before exporting.");
+    new Setting(containerEl).setName("Local response checks")
+      .setDesc("New generation checks response structure and exact source quotations locally. You judge meaning and card quality; there is no automatic grader or repair stage. Explicit card rewrites keep their separate checks.");
 
     new Setting(containerEl)
       .setName("Parallel requests")

@@ -6,7 +6,7 @@ import Module from 'node:module';
 
 let m;
 before(async () => {
-  const out = await build({ stdin: { contents: `export { Generator } from './src/generator'; export { LlmClient } from './src/llm'; export { CodexBackend } from './src/codex'; export { makeCard, makeHighlight } from './src/model'; export { lintCard, isHardLintFailure } from './src/lint'; export { renderedCardReviews } from './src/generation';`, resolveDir: process.cwd() }, bundle: true, write: false, platform: 'node', format: 'cjs', external: ['obsidian'], logLevel: 'silent' });
+  const out = await build({ stdin: { contents: `export { Generator } from './test/fixtures/legacyGenerator'; export { LlmClient } from './src/llm'; export { CodexBackend } from './src/codex'; export { makeCard, makeHighlight } from './src/model'; export { lintCard, isHardLintFailure } from './src/lint'; export { renderedCardReviews } from './src/generation';`, resolveDir: process.cwd() }, bundle: true, write: false, platform: 'node', format: 'cjs', external: ['obsidian'], logLevel: 'silent' });
   const mod = new Module('atomic-retrieval');
   mod.require = id => id === 'obsidian' ? { Notice: class {}, requestUrl() { throw Error('Network forbidden'); } } : Module.createRequire(import.meta.url)(id);
   mod._compile(out.outputFiles[0].text, 'atomic-retrieval');

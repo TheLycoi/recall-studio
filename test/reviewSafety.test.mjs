@@ -13,7 +13,7 @@ before(async () => {
     return mod.exports;
   }
   anki = await load('src/anki.ts');
-  Generator = (await load('src/generator.ts')).Generator;
+  Generator = (await load('test/fixtures/legacyGenerator.ts')).Generator;
 });
 test('identity preserves distinctions lost by slugification', () => {
   assert.notEqual(anki.cardIdentityTag('A B','c_x'),anki.cardIdentityTag('A-B','c_x'));
