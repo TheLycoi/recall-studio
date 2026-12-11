@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.35 beta: Two editable prompts and human review
+
+- Edit **20 Rules** and **Flashcard Writer** in Settings. The writer includes worked Q&A and cloze examples adapted from Andy Matuschak and AnkiMCP.
+- New generation prepares and writes drafts in one model request. No separate AI reader or grader runs for new generation. Review and explicitly export from Inbox. User-triggered rewrites retain their existing checks.
+- Keep local response, quotation, and cloze validation, durable Inbox checkpoints, and saved card and batch history.
+
 ## 0.1.34 beta: Refine the staged flashcard prompts
 
 - Choose useful recall targets before splitting. Ask a short, specific question and use the shortest complete answer without dropping conditions that change it.
