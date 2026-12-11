@@ -63,8 +63,12 @@ for (const stage of ['prepareGeneration', 'writeGroundedCards', 'repairGeneratio
     assert.match(req.system, /specific subject and requested relation visible/i);
     assert.match(req.system, /grammatical subject.*negative feedback.*specific system/i);
     assert.match(req.system, /shared entity words.*whole answer/i);
+    assert.match(req.system, /choose what is worth recalling before splitting/i, req.label);
+    assert.match(req.system, /each numbered cloze is a separate review/i, req.label);
+    assert.match(req.system, /shortest complete answer/i, req.label);
+    assert.match(req.system, /keep any condition that changes the answer/i, req.label);
     assert.match(req.system, /cite exact visible words for the identifying cue AND requested relation/i);
-    assert.equal(req.system.split('<writing_method id="recall-writing-method-v12">').length, 2, 'one current versioned method per request');
+    assert.equal(req.system.split('<writing_method id="recall-writing-method-v13">').length, 2, 'one current versioned method per request');
     assert.match(req.system, /classification.*not.*beacon is/i);
     assert.match(req.system, /transition.*amber.*destination/i);
     assert.ok(req.system.includes('<bad>The fictional Orin beacon is {{c1::a coastal marker}}.</bad>'));
@@ -115,7 +119,7 @@ test('assembled highlight requests carry the approved method and stage-specific 
     writeFileSync(join(process.env.RECALL_PROMPT_EVIDENCE_DIR, 'highlight-method-requests.json'), JSON.stringify(f.calls.map(({ label, system, user, schema }) => ({ label, system, user: JSON.parse(user), schema: m.toStrictSchema(schema) })), null, 2));
   }
   await t.test('all twenty rules are runtime applicability checks, not mandatory techniques', () => {
-    const rules = ['Flag unclear meaning', 'Retain the supplied conceptual frame', 'Keep useful fundamentals', 'Separate independently gradable targets', 'Use selective blanks', 'Reuse helpful supplied pictures', 'Reuse supplied memory aids when helpful', 'Suggest image masking when appropriate', 'Decompose unordered collections', 'Break sequences into manageable retrievals', 'Distinguish easily confused material', 'Remove distracting wording', 'Connect to supplied prior knowledge', 'Use supplied personal examples', 'Preserve meaningful personal associations', 'Keep necessary context visible', 'Allow useful alternate retrieval directions', 'Attach evidence references', 'Retain relevant source dates or versions', "Favor the learner's priorities"];
+    const rules = ['Flag unclear meaning', 'Retain the supplied conceptual frame', 'Keep useful fundamentals', 'Test one independently gradable target per review', 'Use selective blanks', 'Reuse helpful supplied pictures', 'Reuse supplied memory aids when helpful', 'Suggest image masking when appropriate', 'Decompose unordered collections', 'Break sequences into manageable retrievals', 'Distinguish easily confused material', 'Remove distracting wording', 'Connect to supplied prior knowledge', 'Use supplied personal examples', 'Preserve meaningful personal associations', 'Keep necessary context visible', 'Allow useful alternate retrieval directions', 'Attach evidence references', 'Retain relevant source dates or versions', "Favor the learner's priorities"];
     for (const req of f.calls) {
       const checklist = req.system.match(/<twenty_rule_checklist>([\s\S]*?)<\/twenty_rule_checklist>/)?.[1];
       assert.ok(checklist, `${req.label}: checklist must reach the transport`);

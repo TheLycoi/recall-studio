@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.34 beta: Refine the staged flashcard prompts
+
+- Choose useful recall targets before splitting. Ask a short, specific question and use the shortest complete answer without dropping conditions that change it.
+- Apply minimum information to each numbered cloze review, not to the number of blanks in a note. Keep clear grouped clozes and the existing source, audit, and export boundaries.
+- Retain staged generation and the 0.1.33 storage fix. No new model stages or automatic export.
+
 ## 0.1.33 beta: Inbox storage fix for the staged writer
 
 - Backport durable checkpoint saves onto 0.1.30. Concurrent changes no longer cause a false save failure; actual write failures still block progress.

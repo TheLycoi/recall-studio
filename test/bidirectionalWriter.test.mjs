@@ -112,10 +112,10 @@ test('transport field descriptions allow definition-cued terms for QA and cloze'
   }
 });
 
-test('current v12 identity carries the reciprocal contract without inheriting older approval', () => {
-  assert.equal(m.WRITING_METHOD_ID, 'recall-writing-method-v12');
+test('current v13 identity carries the reciprocal contract without inheriting older approval', () => {
+  assert.equal(m.WRITING_METHOD_ID, 'recall-writing-method-v13');
   for (const req of requests) {
-    assert.equal(req.system.split('<writing_method id="recall-writing-method-v12">').length, 2);
-    assert.equal(JSON.parse(req.user).rules, 'recall-writing-method-v12');
+    assert.equal(req.system.split('<writing_method id="recall-writing-method-v13">').length, 2);
+    assert.equal(JSON.parse(req.user).rules, 'recall-writing-method-v13');
   }
 });
