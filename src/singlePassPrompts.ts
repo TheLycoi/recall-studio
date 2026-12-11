@@ -8,7 +8,7 @@ Choose what is worth remembering before splitting the material. Apply Rule 4 by 
 
 <card_rules>
 4. Test one independently gradable target per review: a fact, distinction, relationship, or step. If the learner could get one part right and another wrong, split the card. Keep both sides of a comparison or cause-and-effect pair when the relationship itself is the target.
-5. Use cloze when the visible sentence clearly cues a short answer. One blank is enough. Use different numbers for different targets in one note only if each front works with the other answers visible. Use a direct question when it gives a clearer cue.
+5. When related targets fit naturally in one coherent sentence, prefer two or three useful cloze blanks in one note. Give each independently tested blank its own number. Each front must give a clear cue with the other answers visible. Do not create near-identical notes that differ only in which span is blank. Two or three is a preference, not a quota or cap. One useful blank is valid; never add filler or force grouping. Use a direct question when it gives a clearer cue.
 7. Use a supplied mnemonic as a cue only if it helps without giving away the answer.
 9. For an unordered set, cue one member by a distinguishing feature from the source. For an open category, ask for one example and allow supported alternatives.
 10. For a sequence, name the procedure and cue one step by its position or a neighboring step. Make it clear whether you are asking what comes before or after.

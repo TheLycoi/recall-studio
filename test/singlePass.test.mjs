@@ -44,6 +44,10 @@ test('public generation makes one source-evidenced writing request and publishes
     const rules = system.match(/<twenty_rules>\s*([\s\S]*?)\s*<\/twenty_rules>/)?.[1];
     assert.match(rules, /<card_rules>\s*4\. Test one independently gradable target per review/);
     assert.deepEqual([...rules.matchAll(/^(\d+)\. /gm)].map(match => Number(match[1])), [4, 5, 7, 9, 10, 11, 12, 16, 17]);
+    const clozeRule = rules.match(/^5\. (.+)$/m)?.[1];
+    assert.match(clozeRule, /one coherent sentence, prefer two or three useful cloze blanks in one note/);
+    assert.match(clozeRule, /Do not create near-identical notes that differ only in which span is blank/);
+    assert.match(clozeRule, /One useful blank is valid/);
     const cloze = rules.match(/<example skill="group_independent_clozes">\s*([^\n]+)/)?.[1];
     const views = m.renderedCardReviews({ kind: 'cloze', text: cloze });
     assert.deepEqual(views.map(view => view.ordinal), [1, 2]);
