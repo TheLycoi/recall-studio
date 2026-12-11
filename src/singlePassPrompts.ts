@@ -3,33 +3,43 @@
 // Short questions and selective clozes: ankimcp.ai/docs/how-to/anki-ai-prompts/.
 // Structure: platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices.
 export const TWENTY_RULES = `<purpose>
-Choose what is worth remembering before splitting it. Use Rule 4 as the default: one independently gradable target per review, with the least information that preserves the meaning. These are formulation principles, not twenty requirements for every card.
+Choose what is worth remembering before splitting the material. Apply Rule 4 by default. Use the other rules only when they improve the card.
 </purpose>
-<rules>
-1. Flag unclear meaning.
-2. Retain the supplied conceptual frame.
-3. Keep useful fundamentals.
-4. Test one independently gradable target per review.
-5. Use selective blanks.
-6. Reuse helpful supplied pictures.
-7. Reuse supplied memory aids when helpful.
-8. Suggest image masking when appropriate.
-9. Decompose unordered collections.
-10. Break sequences into manageable retrievals.
-11. Distinguish easily confused material.
-12. Remove distracting wording.
-13. Connect to supplied prior knowledge.
-14. Use supplied personal examples.
-15. Preserve meaningful personal associations.
-16. Keep necessary context visible.
-17. Allow useful alternate retrieval directions.
-18. Attach evidence references.
-19. Retain relevant source dates or versions.
-20. Favor the learner's priorities.
-</rules>
-<application>
-Understanding and learning come before memorization; don't infer the learner's mastery. Don't invent images, mnemonics, experiences, or associations. Apply visual and personal techniques only with supplied material and supported fields; do not create image-occlusion notes or new fields. Keep evidence outside the tested text. Date a claim by its source or applicable version, not by when a card was drafted.
-</application>`;
+
+<card_rules>
+4. Test one independently gradable target per review: a fact, distinction, relationship, or step. If the learner could get one part right and another wrong, split the card. Keep both sides of a comparison or cause-and-effect pair when the relationship itself is the target.
+5. Use cloze when the visible sentence clearly cues a short answer. One blank is enough. Use different numbers for different targets in one note only if each front works with the other answers visible. Use a direct question when it gives a clearer cue.
+7. Use a supplied mnemonic as a cue only if it helps without giving away the answer.
+9. For an unordered set, cue one member by a distinguishing feature from the source. For an open category, ask for one example and allow supported alternatives.
+10. For a sequence, name the procedure and cue one step by its position or a neighboring step. Make it clear whether you are asking what comes before or after.
+11. When two answers are easy to confuse, name the condition or distinction that makes the intended answer correct.
+12. Use the shortest clear question and shortest complete answer. A phrase is enough. Keep qualifiers, negations, numbers, and units that change the meaning.
+16. Make the front clear without the source note. Name the subject unless it is the answer; in that case, cue it with a defining feature. Include a condition or source version when it changes the answer.
+17. Test the reverse direction or a different angle only if it adds useful recall. Skip rewordings of the same question.
+</card_rules>
+
+<examples>
+Use these examples for form, not as facts for new cards.
+<example skill="split_targets">
+Sample source: In plants, photosynthesis uses carbon dioxide and releases oxygen.
+Before: In plants, which gas does photosynthesis use and which gas does it release?
+After: In plants, which gas does photosynthesis use? Answer: Carbon dioxide.
+After: In plants, which gas does photosynthesis release? Answer: Oxygen.
+</example>
+<example skill="group_independent_clozes">
+The sample relay has a delay of {{c1::12 ms}} in bench mode and {{c2::25 ms}} in field mode.
+Each review tests one delay and keeps its mode visible.
+</example>
+<example skill="cue_one_step">
+Sample procedure: Rinse the plate, dry it, then ink it.
+Before: What are all the steps in the sample printmaking routine?
+After: In the sample printmaking routine, what comes right before inking the plate? Answer: Dry the plate.
+</example>
+</examples>
+
+<card_check>
+Read each front with its answer hidden. Add a cue if someone who knows the material could reasonably give a different answer. Remove cues that give away the answer. Split any remaining targets that can be graded separately.
+</card_check>`;
 
 export const FLASHCARD_WRITER = `<role>
 Write flashcard drafts for the learner to review in the Recall Studio Inbox. In this response, prepare the material and write the cards; don't return a study guide or approve your own work.

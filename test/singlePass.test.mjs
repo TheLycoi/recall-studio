@@ -41,7 +41,16 @@ test('public generation makes one source-evidenced writing request and publishes
     assert.equal(f.h.cards[0].generation,undefined,'must not fabricate an AI audit');
     const system=f.calls[0].system;
     for (const section of ['twenty_rules','flashcard_writer','prepare','examples','application_contract','output']) assert.match(system,new RegExp(`<${section}(?:>| )`));
-    assert.equal((system.match(/^\d+\. /gm)??[]).length,20);
+    const rules = system.match(/<twenty_rules>\s*([\s\S]*?)\s*<\/twenty_rules>/)?.[1];
+    assert.match(rules, /<card_rules>\s*4\. Test one independently gradable target per review/);
+    assert.deepEqual([...rules.matchAll(/^(\d+)\. /gm)].map(match => Number(match[1])), [4, 5, 7, 9, 10, 11, 12, 16, 17]);
+    const cloze = rules.match(/<example skill="group_independent_clozes">\s*([^\n]+)/)?.[1];
+    const views = m.renderedCardReviews({ kind: 'cloze', text: cloze });
+    assert.deepEqual(views.map(view => view.ordinal), [1, 2]);
+    assert.match(views[0].visibleCue, /bench mode.*25 ms.*field mode/);
+    assert.doesNotMatch(views[0].visibleCue, /12 ms/);
+    assert.match(views[1].visibleCue, /12 ms.*bench mode.*field mode/);
+    assert.doesNotMatch(views[1].visibleCue, /25 ms/);
     assert.match(system,/adapted from Andy Matuschak/i); assert.match(system,/adapted from AnkiMCP/i);
     assert.equal(m.parseInboxJson(f.files.get(f.store.filePath)).ok,true);
     assert.equal(m.resolveCardEvidence(f.h,f.h.cards[0]).state,'resolved');

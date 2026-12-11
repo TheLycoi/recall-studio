@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.36 beta: 20 Rules for writing cards
+
+- Keep the **20 Rules** prompt focused on text flashcards. Rule 4 comes first, with examples of splitting recall targets, grouping independently cued clozes, and testing one step in a sequence.
+- Keep the **Flashcard Writer**, generation workflow, and saved prompt overrides unchanged. To use the new default over a custom **20 Rules** override, open the prompt, choose **Restore default**, and save.
+
 ## 0.1.35 beta: Two editable prompts and human review
 
 - Edit **20 Rules** and **Flashcard Writer** in Settings. The writer includes worked Q&A and cloze examples adapted from Andy Matuschak and AnkiMCP.
