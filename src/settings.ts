@@ -37,6 +37,7 @@ export interface RecallSettings extends SrRecognitionSettings {
   /** Unified uses the main model for every stage; split enables saved Cheap overrides. */
   modelMode?: "unified" | "split";
   /** Cheap overrides belong to the selected provider; omitted values inherit Strong. */
+  reviewModels?: Partial<Record<Provider, string>>;
   cheapModels?: Partial<Record<Provider, string>>;
   cheapEffort?: Effort;
   /** Independent grader; omitted values inherit the main writer model. */
@@ -375,10 +376,16 @@ export class RecallSettingTab extends PluginSettingTab {
           }),
       );
 
+    const reviewProvider = s.provider;
+    new Setting(containerEl).setName("Reviewer model")
+      .setDesc("Optional model ID for this provider. Blank disables review. Sends the highlight and drafts once at low effort. Only failed drafts get one Writer correction pass.")
+      .addText(t => t.setValue(s.reviewModels?.[reviewProvider] ?? "").onChange(v => {
+        s.reviewModels = { ...s.reviewModels, [reviewProvider]: v.trim() }; save();
+      }));
     new Setting(containerEl).setName("System prompts").setHeading();
     for (const id of Object.keys(PROMPT_LABELS) as (keyof typeof PROMPT_LABELS)[]) {
       new Setting(containerEl).setName(PROMPT_LABELS[id])
-        .setDesc(id === "twentyRules" ? "Source-only formulation principles used in the single writing request." : "Select, phrase and format drafts for human review in the same request.")
+        .setDesc(id === "flashcardReviewer" ? "Check each review for false positives, false negatives and missing support." : id === "twentyRules" ? "Source-only formulation principles used in the single writing request." : "Select, phrase and format drafts for human review in the same request.")
         .addButton(b => b.setButtonText("Open prompt").onClick(() => new SystemPromptModal(this.app, this.plugin, id).open()));
     }
     new Setting(containerEl).setName("Writer note context")

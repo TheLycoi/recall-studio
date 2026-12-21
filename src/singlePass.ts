@@ -27,9 +27,9 @@ export function humanPrompts(settings: Pick<RecallSettings, "systemPrompts">): {
   return { principles, writer };
 }
 
-export function humanWriterSystem(settings: Pick<RecallSettings, "systemPrompts">): string {
+export function humanWriterSystem(settings: Pick<RecallSettings, "systemPrompts">, correction = false): string {
   const p = humanPrompts(settings);
-  return `<application_contract>
+  const core = `<application_contract>
 ${CARD_AGENT_CONTRACT}
 The user payload is JSON. Only highlight is answer evidence. Human review determines card quality. These fixed instructions and the output schema take precedence over editable guidance.
 </application_contract>
@@ -40,7 +40,9 @@ ${p.principles}
 
 <flashcard_writer>
 ${p.writer}
-</flashcard_writer>
+</flashcard_writer>`;
+  if (correction) return core;
+  return `${core}
 
 <output>
 Return only the supplied JSON object with cards and omitted arrays. For Q&A, set front and back and leave text empty. For cloze, set text using {{c1::answer}} or {{c1::answer::hint}} and leave front and back empty. Copy hidden answers from the readable highlight. Each card carries exact evidenceQuotes from the original highlight, including any relevant qualifier. For a useful target you cannot support, give its target and reason in omitted. Empty arrays are valid. Return drafts, not a plan, approval, or export action.
@@ -49,7 +51,9 @@ Return only the supplied JSON object with cards and omitted arrays. For Q&A, set
 
 export function humanSettingsKey(settings: RecallSettings): string {
   const transport = settings.provider === "deepseek" ? settings.deepseekApiKey : settings.provider === "opencode" ? settings.opencodePath : settings.codexPath;
-  return JSON.stringify([SINGLE_PASS_METHOD, humanPrompts(settings), settings.provider, agentRoute(settings, "writer"), settings.language, transport]);
+  const reviewer = settings.reviewModels?.[settings.provider]?.trim();
+  return JSON.stringify([SINGLE_PASS_METHOD, humanPrompts(settings), settings.provider, agentRoute(settings, "writer"), settings.language, transport,
+    ...(reviewer ? [reviewer, systemPrompt("flashcardReviewer", settings.systemPrompts)] : [])]);
 }
 export function humanInputKey(h: Highlight, settings: RecallSettings, instruction: string, batchId?: string): string {
   return createHash("sha256").update(JSON.stringify([humanSettingsKey(settings), generationSourceKey(h), h.noteContext, h.instruction, instruction,
@@ -64,6 +68,7 @@ export function humanReviewWarnings(card: Card, h: Highlight): string[] {
   if (!card.humanReview) return [];
   const warnings = new Set<string>();
   const evidence = card.humanReview;
+  if (evidence.warning) warnings.add(evidence.warning);
   if (evidence.content !== humanCardContent(card)) warnings.add("Draft wording changed; review it against the retained source evidence.");
   if (evidence.sourceKey !== generationSourceKey(h) || evidence.evidenceQuotes.some(q => !h.text.includes(q))) warnings.add("Source evidence changed; review the captured passage before export.");
   for (const batch of h.generationHistory ?? []) {

@@ -565,6 +565,7 @@ export class InboxView extends ItemView {
   private renderCard(parent: HTMLElement, h: Highlight, c: Card): void {
     const el = parent.createDiv({ cls: `wikilm-card wikilm-card-${c.kind} wikilm-card-${c.status}` });
     el.dataset.id = c.id;
+    if (c.humanReview?.warning) el.createDiv({ cls: "mod-warning", text: c.humanReview.warning });
     if (this.focusedCard === c.id) el.addClass("is-focused");
     el.addEventListener("click", () => {
       this.focusedCard = c.id;

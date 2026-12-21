@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.37 beta: Optional batch reviewer
+
+Check for false positives and false negatives. Route only failed drafts to one Writer correction pass. Preserve unsupported drafts with warnings.
+
 ## 0.1.36 beta: 20 Rules for writing cards
 
 - Keep the **20 Rules** prompt focused on text flashcards. Rule 4 comes first, with examples of splitting recall targets, grouping independently cued clozes, and testing one step in a sequence.

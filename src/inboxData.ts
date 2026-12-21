@@ -18,7 +18,7 @@ const CardRecord = z.object({
   bloom: z.string().optional(), critiqueRan: z.boolean().optional(),
   lintFailures: z.array(z.string()).optional(), lintWarnings: z.array(z.string()).optional(),
   qualityAcceptance: QualityAcceptanceOut.optional(),
-  humanReview: z.object({ batchId: z.string().min(1), evidenceQuotes: z.array(z.string().min(1)).min(1), sourceKey: z.string(), content: z.string() }).optional(),
+  humanReview: z.object({ warning: z.string().optional(), batchId: z.string().min(1), evidenceQuotes: z.array(z.string().min(1)).min(1), sourceKey: z.string(), content: z.string() }).optional(),
   userCheck: z.object({ content: z.string(), at: z.string(), issues: z.array(z.string()) }).optional(),
   exportAcceptance: z.object({ content: z.string(), at: z.string(), issues: z.array(z.string()) }).optional(),
   generation: z.object({
@@ -40,6 +40,7 @@ const BatchRecord = z.object({
   phase: z.enum(["preparing", "writing", "auditing", "repairing", "rechecking", "blocked", "complete"]),
   preparation: PreparationOut.optional(), drafts: z.array(CardRecord).optional(),
   preparationRequested: z.boolean().optional(), writingRequested: z.boolean().optional(),
+  reviewRequested: z.boolean().optional(), reviewedOutput: z.unknown().optional(), reviewWarnings: z.array(z.string()).optional(),
   writerOutput: z.unknown().optional(), writerHistory: z.array(z.unknown()).optional(),
   audit: AuditRecord.optional(), finalAudit: AuditRecord.optional(), auditHistory: z.array(AuditRecord).optional(),
   auditRequested: z.boolean().optional(), finalAuditRequested: z.boolean().optional(), committed: z.boolean().optional(),

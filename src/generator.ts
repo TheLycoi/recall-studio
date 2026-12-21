@@ -115,11 +115,22 @@ export class Generator {
         assertCurrent();
         b.writerOutput = output; changed(); await save();
       }
-      const output = validateHighlightCards(b.writerOutput, h);
+      const original = validateHighlightCards(b.writerOutput, h);
+      if (original.cards.length && this.plugin.settings.reviewModels?.[this.plugin.settings.provider]?.trim() && !b.reviewRequested) {
+        b.reviewRequested = true; changed(); await save();
+        const reviewed = await this.plugin.llm.reviewHighlight(structuredClone(h), original, nextInstruction(h.instruction, b.instruction), current);
+        assertCurrent();
+        b.reviewedOutput = reviewed.output; b.reviewWarnings = reviewed.warnings;
+        changed(); await save();
+      }
+      const output = validateHighlightCards(b.reviewedOutput ?? original, h);
+      if (output.cards.length !== original.cards.length) throw Error("Review changed the draft count.");
       if (!b.drafts) {
-        b.drafts = output.cards.map(d => {
+        b.drafts = output.cards.map((d,i) => {
           const card = makeCard(h.id, d);
           card.humanReview = { batchId: b.id, evidenceQuotes: [...d.evidenceQuotes], sourceKey: generationSourceKey(h), content: humanCardContent(card) };
+          const warning = b.reviewWarnings?.[i] ?? (b.reviewRequested ? "Review interrupted. Check this draft manually." : "");
+          if (warning) card.humanReview.warning = warning;
           return card;
         });
         b.omitted = output.omitted; changed(); await save();

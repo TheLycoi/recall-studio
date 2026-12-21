@@ -23,7 +23,7 @@ and phrasing. Only the highlight supplies answer facts; surrounding context may
 resolve references, not add tested claims. Exact supporting quotes accompany drafts.
 Missing evidence produces an omission, not a general-knowledge completion.
 
-Settings show one Writer model and two prompt editors. Inactive legacy model-role
+Set Reviewer model to a low-cost model ID on the active provider to enable the third editable prompt, Flashcard Reviewer. Blank disables it. Each nonempty batch sends the highlight and rendered reviews once. The Writer gets at most one additional request for failed drafts. Unsupported or unchecked drafts retain warnings for human review. Inactive legacy model-role
 choices and prompt overrides remain saved for compatibility with explicit card
 actions. Changing effective routing or prompts invalidates stale pending results,
 but does not rewrite existing cards.

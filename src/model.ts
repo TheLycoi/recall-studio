@@ -114,6 +114,9 @@ export interface GenerationBatch {
   preparation?: GenerationPreparation;
   preparationRequested?: boolean;
   writingRequested?: boolean;
+  reviewRequested?: boolean;
+  reviewedOutput?: unknown;
+  reviewWarnings?: string[];
   writerOutput?: unknown;
   writerHistory?: unknown[];
   /** Stable original IDs and wording, retained privately even after repair. */
@@ -137,7 +140,7 @@ export interface QualityAcceptance { version: 1; method: string; content: string
 export interface Card {
   id: string;
   /** Source traceability for human-reviewed drafts, not an AI verification receipt. */
-  humanReview?: { batchId: string; evidenceQuotes: string[]; sourceKey: string; content: string };
+  humanReview?: { warning?: string; batchId: string; evidenceQuotes: string[]; sourceKey: string; content: string };
   highlightId: string;
   kind: CardKind;
   /** Q&A front (question). Empty for cloze. */

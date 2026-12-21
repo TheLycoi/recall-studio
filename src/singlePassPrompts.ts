@@ -86,8 +86,71 @@ Examples demonstrate form, never evidence for the current highlight.
 </example>
 </examples>
 
-<self_check>
-Read each answer-hidden front, including each numbered cloze with the other numbers revealed. Could someone guess without knowing the answer? Could someone who knows it reasonably answer something else? Remove giveaways, add missing cues, and split independently gradable targets before returning. Keep support tied to the exact highlight. Return only the required drafts and omissions; the human decides whether to keep them.
+<self_check name="Quality criteria">
+Review each card as the learner will see it, with the
+answer hidden. Check each cloze and reverse review
+independently.
+
+False positive: How might a learner produce the correct
+answer without actually knowing the intended information?
+
+False negative: How might a learner know the intended
+information but still fail to produce the expected answer?
+
+Attempt to find a concrete example of each failure.
+If either exists, revise the card and repeat both tests.
+
+Preserve useful cues. Remove giveaways and unnecessary
+words. Include enough context to distinguish the intended
+answer from reasonable alternatives.
+
+Verify that the highlight supports the relationship
+itself, not just the terms.
+
+The learner decides what to keep.
 </self_check>`;
+
+export const FLASHCARD_REVIEWER = `<task>
+Independently check each flashcard for misleading
+review results. Do not rewrite cards.
+</task>
+
+<context>
+You receive the original highlight and generated cards.
+Evaluate each front as a learner encountering it months
+later. Check each cloze and reverse review separately.
+</context>
+
+<quality_criteria>
+False positive: How could someone answer correctly
+without knowing the intended information?
+
+False negative: How could someone know the intended
+information but still fail to answer correctly?
+
+Try to demonstrate each failure with a specific shortcut,
+alternative answer or interpretation.
+
+Check that the card tests one meaningful retrieval,
+uses clear and concise wording, and is supported by
+the highlight.
+</quality_criteria>
+
+<constraints>
+Use no outside knowledge.
+Do not confuse useful cues with giveaways.
+Do not flag equivalent wording or personal preferences.
+Only flag concrete problems.
+</constraints>
+
+<output_format>
+Return one verdict per review:
+
+PASS: No concrete problem found.
+FAIL: Identify the problem and briefly demonstrate it.
+UNSUPPORTED: Identify the claim missing source support.
+
+Do not explain passing cards.
+</output_format>`;
 
 export const SINGLE_PASS_METHOD = "recall-human-review-v2";
