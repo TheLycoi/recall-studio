@@ -17,13 +17,26 @@ one sentence per cloze note, or one question sentence and one answer sentence
 for Q&A. Closed lists and bidirectional term-definition clozes remain supported
 within that limit.
 
-New generation uses one model request with two editable prompts: **20 Rules**
-and **Flashcard Writer**. The minimum information principle guides target selection
-and phrasing. Only the highlight supplies answer facts; surrounding context may
-resolve references, not add tested claims. Exact supporting quotes accompany drafts.
-Missing evidence produces an omission, not a general-knowledge completion.
+With a blank Reviewer model, new generation uses one model request with two editable prompts:
+**20 Rules** and **Flashcard Writer**. Set a Reviewer model to enable the chain:
 
-Set Reviewer model to a low-cost model ID on the active provider to enable the third editable prompt, Flashcard Reviewer. Blank disables it. Each nonempty batch sends the highlight and rendered reviews once. The Writer gets at most one additional request for failed drafts. Unsupported or unchecked drafts retain warnings for human review. Inactive legacy model-role
+1. Knowledge Extractor selects targets and quotes the highlight. Context can
+   clarify references during writing, but only the highlight supplies answer facts.
+2. Writer receives the targets, original passage, instruction and existing cards
+   from this capture. It writes Q&A or cloze drafts and records omissions.
+3. Reviewer checks every rendered direction against the passage, instruction
+   and targets. An unsupported direction excludes the entire draft.
+4. Targeted Repair gets only supported failures. Recheck evaluates changed,
+   structurally valid replacements once. Only passing drafts reach the Inbox;
+   unresolved items appear as omissions, never as exportable cards.
+
+Each stage uses one request per batch, normally three and at most five. Empty
+stages are skipped. Extractor and Recheck default to the Reviewer model at low
+effort. Repair defaults to the Writer model and effort. Model overrides use the
+active provider. The original passage and instruction go to each stage; repairs
+also receive the captured context. Stage prompts are editable in Settings.
+
+Inactive legacy model-role
 choices and prompt overrides remain saved for compatibility with explicit card
 actions. Changing effective routing or prompts invalidates stale pending results,
 but does not rewrite existing cards.
@@ -38,10 +51,9 @@ repair is needed. Unresolved source concerns must be addressed before rewriting.
 1. Select text in a note or PDF and run **Send selection to inbox**. Use
    **Send selection to inbox with instructions…** for an instruction specific to
    that capture. Highlighter mode also captures drag selections when enabled.
-2. Return to the Inbox after generation. One request selects targets, writes
-   source-grounded Q&A or cloze drafts and reports omissions. Structural and exact
-   quotation checks run locally. There is no automatic planner, grader or repair
-   stage for new generation. You review meaning and formulation before export.
+2. Return to the Inbox after generation. Review the drafts and omissions.
+   Recall checks structure and exact quotations locally. Review meaning and
+   formulation before export.
 3. Review cards beside the captured passage. Edit the wording, remove a card, or
    select its star to request an AI rewrite. Explicit rewrite instructions can
    split a card into a bounded replacement set. Every replacement must pass
@@ -129,7 +141,7 @@ Anki with AnkiConnect is optional when using text-file export. Provider **Test**
 sends a small request and tries to load that provider's model list.
 
 Edit prompts under **Settings → Recall Studio → System prompts → Open prompt**.
-The editors are **20 Rules** and **Flashcard Writer**.
+The editors cover **20 Rules**, Knowledge Extractor, **Flashcard Writer**, Flashcard Reviewer, Targeted Repair and Recheck.
 Save persists changes; Restore default changes only the
 draft until you save it. Card language and explicit capture/rewrite instructions
 remain available. Recall does not use global standing instructions from legacy
@@ -148,13 +160,13 @@ read-only SR recognition, and Anki deck, note types, fields and tags.
 
 New Markdown captures store up to 24,000 characters of the source body, excluding
 frontmatter. Longer notes use a marked window around the selection; PDFs use
-available page text. The single writer receives this labeled context along with
+available page text. The Writer receives this labeled context along with
 short neighboring context. Only the selected
 highlight supplies answer facts. Older captures are not reread automatically.
 
 Card requests send the captured passage, surrounding context, source title and
 heading, language, explicit capture/rewrite instructions and relevant existing
-cards to the selected provider. New generation has no later model stage.
+cards to the selected provider. When enabled, the chain also sends targets, evidence, rendered drafts and review feedback to the selected stage models as described above.
 Explicit card actions can send candidate cards and check findings.
 Rewrite requests include the current card
 and relevant siblings. Legacy global instructions, rule files and automatically

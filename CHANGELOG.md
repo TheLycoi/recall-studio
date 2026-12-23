@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.38 beta: Source-grounded prompt chain
+
+With a Reviewer configured, extract targets before writing and review each rendered direction. Repair supported failures once and recheck only replacements. Keep unsupported and unresolved items out of exportable drafts. Configure stage models and prompts independently.
+
 ## 0.1.37 beta: Optional batch reviewer
 
 Check for false positives and false negatives. Route only failed drafts to one Writer correction pass. Preserve unsupported drafts with warnings.

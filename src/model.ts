@@ -114,6 +114,7 @@ export interface GenerationBatch {
   preparation?: GenerationPreparation;
   preparationRequested?: boolean;
   writingRequested?: boolean;
+  extraction?: unknown;
   reviewRequested?: boolean;
   reviewedOutput?: unknown;
   reviewWarnings?: string[];

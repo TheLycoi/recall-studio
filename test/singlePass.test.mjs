@@ -210,22 +210,32 @@ test('changed human draft wording produces an evidence-review warning, not a fab
  }finally{f.store.close();}
 });
 
-test('review once per batch; correct failures only, preserve passes and unsupported drafts', async()=>{
-  const f=await fixture(); f.settings.reviewModels={codex:'small'};
+const plan=()=>({targets:[{target:'threshold',conditions:['Tovan'],answer:'below 12 units',retrievalType:'condition',evidenceQuotes:[source]}],omitted:[]});
+for(const outcome of ['PASS','FAIL','UNSUPPORTED','missing']) test(`bounded repair and recheck: ${outcome}`, async()=>{
+  const f=await fixture();f.h.instruction='Short';
+  Object.assign(f.settings,{reviewModels:{codex:'small'},repairModels:{codex:'fix'},extractModels:{codex:'extractor'},recheckModels:{codex:'last'}});
   const draft=response(); draft.cards.push({...draft.cards[0],front:'Alarm?'},{...draft.cards[0],front:'Unsupported?'});
   f.backend.complete=async req=>{
     f.calls.push(req);
+    if(req.label==='extract')return plan();
     if(req.label==='flashcards')return draft;
+    if(req.label==='recheck')return {reviews:outcome==='missing'?[]:[{id:0,status:outcome,reason:outcome==='PASS'?'':'still wrong'}]};
     if(req.label==='review')return req.schema.parse({reviews:['PASS','FAIL','UNSUPPORTED'].map((status,id)=>({id,status,reason:['','Which property?','Missing support'][id]}))});
     return req.schema.parse({repairs:[{index:1,card:{...draft.cards[1],front:'When does the Tovan alarm turn amber?'}}]});
   };
   f.g.enqueue(f.h); await drain(f.g);
-  assert.deepEqual(f.calls.map(r=>r.model),['synthetic','small','synthetic']);
-  assert.match(f.calls[0].system,/False positive:/); assert.match(f.calls[1].system,/False negative:/);
-  assert.deepEqual(JSON.parse(f.calls[2].user).failures.map(x=>x.index),[1]);
+  assert.deepEqual(f.calls.map(r=>r.model),['extractor','synthetic','small','fix','last']);
+  assert.match(f.calls[1].system,/False positive:/); assert.match(f.calls[2].system,/False negative:/);
+  assert.deepEqual(JSON.parse(f.calls[3].user).failures.map(x=>x.index),[1]);
   assert.equal(f.h.cards[0].front,draft.cards[0].front);
-  assert.equal(f.h.cards[1].front,'When does the Tovan alarm turn amber?');
-  assert.match(f.h.cards[2].humanReview.warning,/Missing support/);
+  assert.equal(f.h.cards[0].humanReview.warning,undefined);
+  for(const c of f.calls.slice(1)){
+    const p=JSON.parse(c.user);assert.match(p.instruction,/Short/);assert.deepEqual(p.targets,plan().targets);assert.equal(p.highlight,source);
+  }
+  assert.equal(JSON.parse(f.calls[4].user).reviews.length,1);
+  assert.equal(f.h.cards.length,outcome==='PASS'?2:1);
+  if(outcome==='PASS')assert.equal(f.h.cards[1].front,'When does the Tovan alarm turn amber?');
+  assert.match(JSON.stringify(f.h.generation.omitted),/Missing support/);
   await f.store.flush(true);
 });
 
@@ -234,6 +244,7 @@ for (const scenario of ['pass','duplicate','unsupported','stale','invalid correc
   const draft=response(); Object.assign(draft.cards[0],{kind:'cloze',front:'',back:'',text:'Tovan alarm turns {{c1::amber}} below {{c2::12}} units.'});
   f.backend.complete=async req=>{
     f.calls.push(req);
+    if(req.label==='extract')return plan();
     if(req.label==='flashcards')return draft;
     if(req.label==='correction')return {repairs:[{index:0,card:{...draft.cards[0],text:'{{c1::absent}}'}}]};
     if(scenario==='stale')f.settings.reviewModels.codex='other';
@@ -244,9 +255,29 @@ for (const scenario of ['pass','duplicate','unsupported','stale','invalid correc
     return {reviews};
   };
   f.g.enqueue(f.h);await drain(f.g);
-  assert.equal(f.calls.length,scenario==='invalid correction'?3:2);
-  assert.equal(f.calls[1].effort,'low');
-  assert.deepEqual(JSON.parse(f.calls[1].user).reviews.map(r=>r.visibleCue),['Tovan alarm turns [...] below 12 units.','Tovan alarm turns amber below [...] units.']);
-  if(scenario==='stale')assert.equal(f.h.cards.length,0);
+  assert.equal(f.calls.length,scenario==='invalid correction'?4:3);
+  assert.equal(f.calls[2].effort,'low');
+  assert.deepEqual(JSON.parse(f.calls[2].user).reviews.map(r=>r.visibleCue),['Tovan alarm turns [...] below 12 units.','Tovan alarm turns amber below [...] units.']);
+  if(scenario!=='pass')assert.equal(f.h.cards.length,0);
   else {assert.equal(f.h.cards[0].text,draft.cards[0].text);assert.equal(!!f.h.cards[0].humanReview.warning,scenario!=='pass');}
+});
+
+for(const mode of ['empty','fabricated'])test(`stop extraction: ${mode}`,async()=>{
+  const f=await fixture();f.settings.reviewModels={codex:'small'};
+  f.backend.complete=async req=>{f.calls.push(req);const p=plan();if(mode==='empty')p.targets=[];else p.targets[0].evidenceQuotes=['absent'];return p;};
+  f.g.enqueue(f.h);await drain(f.g);assert.deepEqual(f.calls.map(c=>c.label),['extract']);assert.equal(f.h.cards.length,0);assert.equal(f.h.status,mode==='empty'?'ready':'error');
+});
+
+test('review interruption requires explicit retry and never releases unchecked drafts',async()=>{
+  const f=await fixture(); f.settings.reviewModels={codex:'small'};
+  let ok=false;
+  f.backend.complete=async req=>{
+    f.calls.push(req);
+    if(req.label==='extract')return plan();
+    if(req.label==='flashcards')return response();
+    return {reviews:ok?[{id:0,status:'PASS',reason:''}]:[]};
+  };
+  f.g.enqueue(f.h);await drain(f.g);assert.equal(f.h.status,'error');assert.equal(f.h.cards.length,0);
+  ok=true;f.g.enqueue(f.h);await drain(f.g);assert.equal(f.calls.length,3);assert.equal(f.h.cards.length,0);
+  f.g.retry(f.h);await drain(f.g);assert.equal(f.h.cards.length,1);assert.equal(f.calls.length,4);
 });

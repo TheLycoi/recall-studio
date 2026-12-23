@@ -40,6 +40,7 @@ const BatchRecord = z.object({
   phase: z.enum(["preparing", "writing", "auditing", "repairing", "rechecking", "blocked", "complete"]),
   preparation: PreparationOut.optional(), drafts: z.array(CardRecord).optional(),
   preparationRequested: z.boolean().optional(), writingRequested: z.boolean().optional(),
+  extraction: z.unknown().optional(),
   reviewRequested: z.boolean().optional(), reviewedOutput: z.unknown().optional(), reviewWarnings: z.array(z.string()).optional(),
   writerOutput: z.unknown().optional(), writerHistory: z.array(z.unknown()).optional(),
   audit: AuditRecord.optional(), finalAudit: AuditRecord.optional(), auditHistory: z.array(AuditRecord).optional(),

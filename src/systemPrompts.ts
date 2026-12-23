@@ -1,7 +1,7 @@
 import { CARD_WRITING_METHOD } from "./writerMethod";
 import { TWENTY_RULES, FLASHCARD_WRITER, FLASHCARD_REVIEWER } from "./singlePassPrompts";
 
-export type PromptId = "method" | "reader" | "writer" | "grader" | "twentyRules" | "flashcardWriter" | "flashcardReviewer";
+export type PromptId = "method" | "reader" | "writer" | "grader" | "twentyRules" | "flashcardWriter" | "flashcardReviewer" | "knowledgeExtractor" | "targetedRepair" | "recheck";
 export type CardAgent = "reader" | "writer" | "grader";
 export type SystemPromptOverrides = Partial<Record<PromptId, string>>;
 export const MAX_PROMPT_CHARS = 30000;
@@ -10,6 +10,13 @@ export const DEFAULT_SYSTEM_PROMPTS: Record<PromptId, string> = {
   twentyRules: TWENTY_RULES,
   flashcardWriter: FLASHCARD_WRITER,
   flashcardReviewer: FLASHCARD_REVIEWER,
+  knowledgeExtractor: `Task: Identify independently testable knowledge. Do not write cards.
+Context: The highlight is the sole evidence. Use the learner instruction to select scope, not to supply facts.
+Constraints: Keep conditions, exceptions, units, negation and relationships. Distinguish complete sets from examples in open categories. Never fill gaps from general knowledge.
+Output: For each target give its answer, conditions, retrievalType and exact evidenceQuotes. List unresolved targets and reasons in omitted.
+Quality: Could a reader establish each answer and its limits from the quoted words? If not, omit it. Empty arrays are valid.`,
+  targetedRepair: `Fix the specific defect in each failed draft. Keep the intended retrieval task and supported answer. State necessary facts directly. Remove redundant labels and sibling giveaways. If no supported fix exists, return the original unchanged for the app to hold.`,
+  recheck: `Evaluate each replacement from scratch against the original highlight and intended retrieval task. Check the reported defect and look for new ambiguity, answer leaks or lost conditions. Never pass a card merely because its wording changed.`,
   method: CARD_WRITING_METHOD,
   reader: `You are the reader subagent, not the flashcard writer.
 Read the supplied source-note snapshot before planning the highlighted passage. Identify its subject, terminology, explicit definitions, conditions and relationships. Record useful contextTerms with exact note quotes; these explain context and are not extra answer evidence. If no note snapshot is available, use only the supplied neighboring context and say no more than it supports.

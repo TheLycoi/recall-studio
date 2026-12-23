@@ -18,6 +18,20 @@ export const HighlightCardsOut = z.object({
   }).strict()),
   omitted: z.array(z.object({ target: z.string(), reason: z.string().min(1) }).strict()),
 }).strict();
+export const ExtractionOut = z.object({
+  targets: z.array(z.object({
+    target: z.string().min(1), answer: z.string().min(1), conditions: z.array(z.string()),
+    retrievalType: z.string().min(1), evidenceQuotes: HighlightCardsOut.shape.cards.element.shape.evidenceQuotes,
+  }).strict()),
+  omitted: HighlightCardsOut.shape.omitted,
+}).strict();
+export type Extraction = z.infer<typeof ExtractionOut>;
+export function validateExtraction(raw: unknown, h: Highlight): Extraction {
+  const parsed = ExtractionOut.safeParse(raw);
+  if (!parsed.success || parsed.data.targets.some(t => !t.target.trim() || !t.answer.trim() ||
+      t.evidenceQuotes.some(q => !q.trim() || !h.text.includes(q)))) throw Error("Invalid extraction or missing highlight evidence. No drafts were published.");
+  return parsed.data;
+}
 export type HighlightCards = z.infer<typeof HighlightCardsOut>;
 
 export function humanPrompts(settings: Pick<RecallSettings, "systemPrompts">): { principles: string; writer: string } {
@@ -53,7 +67,8 @@ export function humanSettingsKey(settings: RecallSettings): string {
   const transport = settings.provider === "deepseek" ? settings.deepseekApiKey : settings.provider === "opencode" ? settings.opencodePath : settings.codexPath;
   const reviewer = settings.reviewModels?.[settings.provider]?.trim();
   return JSON.stringify([SINGLE_PASS_METHOD, humanPrompts(settings), settings.provider, agentRoute(settings, "writer"), settings.language, transport,
-    ...(reviewer ? [reviewer, systemPrompt("flashcardReviewer", settings.systemPrompts)] : [])]);
+    ...(reviewer ? ["chain-v1", reviewer, settings.extractModels?.[settings.provider], settings.repairModels?.[settings.provider], settings.recheckModels?.[settings.provider],
+      ...(["knowledgeExtractor", "flashcardReviewer", "targetedRepair", "recheck"] as const).map(id => systemPrompt(id, settings.systemPrompts))] : [])]);
 }
 export function humanInputKey(h: Highlight, settings: RecallSettings, instruction: string, batchId?: string): string {
   return createHash("sha256").update(JSON.stringify([humanSettingsKey(settings), generationSourceKey(h), h.noteContext, h.instruction, instruction,

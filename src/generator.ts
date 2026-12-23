@@ -5,9 +5,9 @@ import { newId } from "./util";
 import { describeError } from "./llm";
 import { nextInstruction } from "./inboxData";
 import { generationSourceKey } from "./generation";
-import { humanCardContent, humanInputKey, validateHighlightCards } from "./singlePass";
+import { humanCardContent, humanInputKey, validateExtraction, validateHighlightCards } from "./singlePass";
 
-/** One writing request per highlight. Quality approval belongs to the human reviewer. */
+/** One bounded generation batch per highlight. Quality approval belongs to the human reviewer. */
 export class Generator {
   private running = new Set<string>();
   private pending = new Set<Promise<void>>();
@@ -50,6 +50,8 @@ export class Generator {
     const b = h.generation;
     if (!b || b.mode !== "human-review" || (b.inputKey && b.inputKey !== humanInputKey(h, this.plugin.settings, b.instruction, b.id)) || (!b.writerOutput && b.writingRequested)) {
       this.replaceBatch(h, b?.instruction ?? "");
+    } else if (b.reviewRequested && !b.reviewedOutput) {
+      b.reviewRequested = false;
     }
     this.enqueue(h);
   }
@@ -108,28 +110,39 @@ export class Generator {
       if (b.provenance) b.provenance.inputKey = initialKey;
       changed();
       await save();
+      const chained = !!this.plugin.settings.reviewModels?.[this.plugin.settings.provider]?.trim();
+      const instruction = nextInstruction(h.instruction, b.instruction);
       if (b.writerOutput === undefined) {
         if (b.writingRequested) throw Error("The prior writer outcome is unknown. Use Retry to authorize another request.");
         b.writingRequested = true; changed(); await save();
-        const output = await this.plugin.llm.writeHighlight(structuredClone(h), structuredClone(h.cards.filter(c => c.status !== "deleted")), nextInstruction(h.instruction, b.instruction), current);
+        const plan = chained ? await this.plugin.llm.extractHighlight(structuredClone(h), instruction, current) : undefined;
         assertCurrent();
+        const output = plan && !plan.targets.length ? { cards: [], omitted: [] } : await this.plugin.llm.writeHighlight(
+          structuredClone(h), structuredClone(h.cards.filter(c => c.status !== "deleted")), instruction, current, plan);
+        assertCurrent();
+        if (plan) {
+          b.extraction = plan;
+          output.omitted.unshift(...plan.omitted);
+        }
         b.writerOutput = output; changed(); await save();
       }
       const original = validateHighlightCards(b.writerOutput, h);
-      if (original.cards.length && this.plugin.settings.reviewModels?.[this.plugin.settings.provider]?.trim() && !b.reviewRequested) {
+      const plan = chained ? validateExtraction(b.extraction, h) : undefined;
+      if (original.cards.length && plan && !b.reviewRequested) {
         b.reviewRequested = true; changed(); await save();
-        const reviewed = await this.plugin.llm.reviewHighlight(structuredClone(h), original, nextInstruction(h.instruction, b.instruction), current);
+        const reviewed = await this.plugin.llm.reviewHighlight(structuredClone(h), original, instruction, current, plan);
         assertCurrent();
         b.reviewedOutput = reviewed.output; b.reviewWarnings = reviewed.warnings;
         changed(); await save();
       }
       const output = validateHighlightCards(b.reviewedOutput ?? original, h);
-      if (output.cards.length !== original.cards.length) throw Error("Review changed the draft count.");
+      if (plan && original.cards.length && (!b.reviewRequested || !b.reviewedOutput)) throw Error("Review interrupted. Retry explicitly.");
+      if (output.cards.length > original.cards.length) throw Error("Review added drafts.");
       if (!b.drafts) {
         b.drafts = output.cards.map((d,i) => {
           const card = makeCard(h.id, d);
           card.humanReview = { batchId: b.id, evidenceQuotes: [...d.evidenceQuotes], sourceKey: generationSourceKey(h), content: humanCardContent(card) };
-          const warning = b.reviewWarnings?.[i] ?? (b.reviewRequested ? "Review interrupted. Check this draft manually." : "");
+          const warning = b.reviewWarnings?.[i];
           if (warning) card.humanReview.warning = warning;
           return card;
         });
