@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.39 beta: Strong and Cheap models
+
+Choose Strong and Cheap once per provider. Strong writes and repairs cards. Cheap extracts facts, reviews drafts and rechecks repairs. Existing Writer and Reviewer choices carry over. All six prompts remain editable. Choose Off for writer-only generation.
+
 ## 0.1.38 beta: Source-grounded prompt chain
 
 With a Reviewer configured, extract targets before writing and review each rendered direction. Repair supported failures once and recheck only replacements. Keep unsupported and unresolved items out of exportable drafts. Configure stage models and prompts independently.
