@@ -88,3 +88,9 @@ test('changing captured source does not display a positive audit result',()=>{co
 test('prior source conflicts remain visible after an intentional new batch',()=>{const {root,h,v}=fixture();h.cards=[];h.generation={version:1,id:'new',inputKey:'',instruction:'',phase:'preparing'};h.generationHistory=[{version:1,id:'old',inputKey:'old',instruction:'',phase:'complete',preparation:{facts:[],plan:[],exclusions:[],omissions:[],conflicts:[{quote:'Amber stores heat.',reason:'Earlier unresolved conflict'}]}}];v.renderHighlight(root,h);assert.match(labels(root),/Earlier unresolved conflict/);});
 
 test('passage displays saved preparation, omissions and source conflicts',()=>{const {root,h,v}=fixture();h.cards=[];h.generation={version:1,id:'g',inputKey:'x',instruction:'',phase:'auditing',preparation:{facts:[],plan:[],exclusions:[{factIds:['F1'],reason:'Excluded by reader'}],omissions:[{factIds:['F2'],reason:'Batch limit'}],conflicts:[{quote:'Amber stores heat.',reason:'Conflict requires review'}]}};v.renderHighlight(root,h);assert.match(labels(root),/Preparation saved/);assert.doesNotMatch(labels(root),/Audit unverified/);assert.match(labels(root),/Batch limit/);assert.match(labels(root),/Excluded by reader/);assert.match(labels(root),/Conflict requires review/);});
+
+test('an empty completed batch offers an explicit retry instead of reporting ready drafts',()=>{
+  const {root,h,v}=fixture();h.cards=[];h.generation={mode:'human-review',committed:true,drafts:[],phase:'complete'};
+  v.renderHighlight(root,h);
+  assert.doesNotMatch(labels(root),/Drafts ready/);assert.match(labels(root),/Try again/);
+});

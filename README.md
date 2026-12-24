@@ -27,8 +27,10 @@ Select **Other…** to enter an unlisted model ID. With Cheap set to **Off (writ
 new generation uses one model request with two editable prompts:
 **20 Rules** and **Flashcard Writer**. Otherwise, the chain runs as follows:
 
-1. Knowledge Extractor selects targets and quotes the highlight. Context can
-   clarify references during writing, but only the highlight supplies answer facts.
+1. Knowledge Extractor selects targets and quotes the highlight. The heading and
+   nearby text clarify references, but only the highlight supplies answer facts.
+   If extraction finds no targets, the Strong writer reads the highlight directly.
+   Drafts still require review. If none survive, **Try again** starts a new batch.
 2. Writer receives the targets, original passage, instruction and existing cards
    from this capture. It writes Q&A or cloze drafts and records omissions.
 3. Reviewer checks every rendered direction against the passage, instruction
@@ -93,6 +95,15 @@ templates can change actual review-card counts. Warnings remain advisory, but
 malformed cards block export. When confirmation is required, closing or cancelling
 the warning sends nothing. Exporting despite warnings records your acceptance,
 not a model certification.
+
+**Send selection to inbox** queues a fresh batch even for a passage you sent
+before. Automatic highlighting and bulk imports still skip repeats.
+
+Before direct export, Recall searches the connected Anki collection across decks.
+It compares question words and cloze text locally, ignoring markup. Review possible
+matches or cancel before any writes. This can miss paraphrases. A broad search
+warns if only the first 1,000 candidates were checked. Offline file export skips
+this check.
 
 AnkiConnect export looks up each card's stable plugin/vault identity before
 adding it, including after a lost reply or a deck change. Recall adds notes; it

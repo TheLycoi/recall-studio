@@ -139,7 +139,7 @@ test('STORE-006 a changed Anki endpoint revokes later requests through the real 
   };
   try {
     await f.plugin.exportHighlights([h]);
-    assert.deepEqual(calls, [['createDeck','http://first.synthetic.invalid']]);
+    assert.deepEqual(calls, [['findNotes','http://first.synthetic.invalid'],['createDeck','http://first.synthetic.invalid']]);
     assert.equal(h.cards[0].status, 'pending');
   } finally { f.store.close(); requestImpl = () => {throw Error('NETWORK FORBIDDEN');}; }
 });

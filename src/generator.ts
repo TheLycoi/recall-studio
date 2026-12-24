@@ -57,7 +57,7 @@ export class Generator {
     this.enqueue(h);
   }
   more(h: Highlight, instruction = ""): void {
-    if (h.archived || h.status === "dismissed" || this.running.has(h.id)) return;
+    if (this.stopped || h.archived || h.status === "dismissed" || this.running.has(h.id)) return;
     this.replaceBatch(h, instruction.trim()); this.enqueue(h);
   }
   kick(): void {
@@ -118,12 +118,13 @@ export class Generator {
         b.writingRequested = true; changed(); await save();
         const plan = chained ? await this.plugin.llm.extractHighlight(structuredClone(h), instruction, current) : undefined;
         assertCurrent();
-        const output = plan && !plan.targets.length ? { cards: [], omitted: [] } : await this.plugin.llm.writeHighlight(
-          structuredClone(h), structuredClone(h.cards.filter(c => c.status !== "deleted")), instruction, current, plan);
+        // An empty extraction is not a veto. The writer can still use the original highlight.
+        const output = await this.plugin.llm.writeHighlight(
+          structuredClone(h), structuredClone(h.cards.filter(c => c.status !== "deleted")), instruction, current, plan?.targets.length ? plan : undefined);
         assertCurrent();
         if (plan) {
           b.extraction = plan;
-          output.omitted.unshift(...plan.omitted);
+          if (plan.targets.length || (!output.cards.length && !output.omitted.length)) output.omitted.unshift(...plan.omitted);
         }
         b.writerOutput = output; changed(); await save();
       }
@@ -165,7 +166,9 @@ export class Generator {
       publishedDurably = true;
       h.status = "ready";
       await save();
-      if (this.plugin.settings.notifyWhenReady) new Notice(`Recall Studio: ${appended.length} drafts ready for your review.`);
+      if (this.plugin.settings.notifyWhenReady) new Notice(appended.length
+        ? `Recall Studio: ${appended.length} drafts ready for your review.`
+        : "Recall Studio: no new drafts. Check the passage in the Inbox.");
     } catch (error) {
       if (appended.length && !publishedDurably) {
         h.cards = h.cards.filter(c => !appended.includes(c));

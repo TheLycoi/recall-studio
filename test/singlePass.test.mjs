@@ -292,10 +292,28 @@ test('Cheap off keeps the writer-only path despite old overrides and other provi
   } finally {f.store.close();}
 });
 
-for(const mode of ['empty','fabricated'])test(`stop extraction: ${mode}`,async()=>{
+test('fabricated extraction still stops the chain',async()=>{
   const f=await fixture();f.settings.reviewModels={codex:'small'};
-  f.backend.complete=async req=>{f.calls.push(req);const p=plan();if(mode==='empty')p.targets=[];else p.targets[0].evidenceQuotes=['absent'];return p;};
-  f.g.enqueue(f.h);await drain(f.g);assert.deepEqual(f.calls.map(c=>c.label),['extract']);assert.equal(f.h.cards.length,0);assert.equal(f.h.status,mode==='empty'?'ready':'error');
+  f.backend.complete=async req=>{f.calls.push(req);const p=plan();p.targets[0].evidenceQuotes=['absent'];return p;};
+  f.g.enqueue(f.h);await drain(f.g);assert.deepEqual(f.calls.map(c=>c.label),['extract']);assert.equal(f.h.cards.length,0);assert.equal(f.h.status,'error');
+});
+
+for(const status of ['PASS','UNSUPPORTED','incomplete'])test(`empty extraction: direct writing still requires review (${status})`,async()=>{
+  const f=await fixture();f.settings.reviewModels={codex:'small'};
+  f.h.heading='Tovan (likely prototype)';f.h.before='Before';f.h.after='After';
+  f.backend.complete=async req=>{
+    f.calls.push(req);
+    if(req.label==='extract')return {targets:[],omitted:[{target:'threshold',reason:'No instruction.'}]};
+    if(req.label==='flashcards')return response();
+    return {reviews:status==='incomplete'?[]:[{id:0,status,reason:status==='PASS'?'':'Not supported.'}]};
+  };
+  f.g.enqueue(f.h);await drain(f.g);
+  assert.deepEqual(f.calls.map(c=>[c.label,c.model]),[['extract','small'],['flashcards','synthetic'],['review','small']]);
+  for(const req of f.calls){const data=JSON.parse(req.user);assert.equal(data.context.heading,f.h.heading);assert.equal(data.context.before,'Before');assert.equal(data.highlight,source);}
+  assert.doesNotMatch(f.calls[1].system,/Write only supplied targets/);
+  assert.equal(f.h.cards.length,status==='PASS'?1:0);
+  assert.equal(f.h.status,status==='incomplete'?'error':'ready');
+  if(status==='PASS')assert.deepEqual(f.h.generation.omitted,[]);
 });
 
 test('review interruption requires explicit retry and never releases unchecked drafts',async()=>{

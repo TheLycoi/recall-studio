@@ -92,6 +92,10 @@ function makeAnki() {
           const tag = unescapeAnki(q.slice(4));
           return [...notes.entries()].filter(([, n]) => n.tags.includes(tag)).map(([id]) => id);
         }
+        if (/^"[\p{L}\p{N}]+"(?: or "[\p{L}\p{N}]+")*$/u.test(q)) {
+          const words=q.split(' or ').map(w=>w.slice(1,-1));
+          return [...notes].filter(([,n])=>Object.values(n.fields).some(v=>words.some(w=>v.toLowerCase().includes(w)))).map(([id])=>id);
+        }
         const text = unescapeAnki(q.replace(/^"|"$/g, ""));
         return [...notes.entries()].filter(([, n]) => Object.values(n.fields).some((v) => v.includes(text))).map(([id]) => id);
       }
@@ -710,7 +714,8 @@ test('P2 mixed selection reports only selected warnings and preserves partial re
   assert.equal(a.status,'exported');assert.equal(b.status,'pending');assert.equal(b.exportAcceptance,undefined);
   const receipt=a.ankiNoteId;
   await decideExport(modal => { decisions++; clickExportButton(modal, 'Export despite warnings'); }, () => plugin.exportHighlights([h],new Set(['two'])));
-  assert.equal(decisions, 2);
+  assert.equal(decisions, 3); // The second draft now also matches the first note in Anki.
+  assert.match(visibleText(exportDialogs.at(-1).contentEl) || exportDialogs.at(-1).summary.warnings[0].reasons.join(' '), /Similar in Anki/);
   assert.equal(a.ankiNoteId,receipt);assert.equal(b.status,'pending');assert.equal(b.ankiNoteId,undefined);assert.ok(b.exportAcceptance);
 });
 test('P2 cancelled text export writes no files and records no acceptance', async () => {
@@ -993,3 +998,40 @@ for (const method of ['exportHighlights', 'exportAsTextFile']) {
     }
   });
 }
+
+for (const choice of ['close','accept','edit']) test(`Anki overlap across decks before writes: ${choice}`, async()=>{
+  freshFake();const plugin=await loadedPlugin(), {card,source}=verifiedFixture();
+  const id=fake.addSeedNote('Basic',{Front:'What separates successive reviews in <b>spacing</b> practice?',Back:'interval'},[],'Another');
+  const original=structuredClone(fake.notes.get(id));
+  let seen='', actions=[];
+  await decideExport(modal=>{
+    seen=visibleText(modal.contentEl);actions=fake.actions.slice();
+    if(choice==='edit')card.front='Changed';
+    if(choice==='close')modal.close();else clickExportButton(modal,'Export despite warnings');
+  },()=>plugin.exportHighlights([source]));
+  assert.match(seen,/Similar in Anki/);assert.match(seen,/successive reviews/);assert.ok(seen.includes(`nid:${id}`));
+  assert.deepEqual(actions,['findNotes','notesInfo']);assert.deepEqual(fake.notes.get(id),original);
+  assert.equal(fake.actions.includes('addNotes'),choice==='accept');assert.equal(card.status,choice==='accept'?'exported':'pending');
+  assert.equal(card.exportAcceptance,undefined);
+});
+
+test('cloze markup and hints do not hide Anki matches',async()=>{
+  freshFake();const plugin=await loadedPlugin();const c=cloze({status:'pending'}),h=highlight([c],{id:'h2'});
+  fake.addSeedNote('Cloze',{Text:'The GAP is the {{c5::interval::hint}}.'});
+  let seen='';
+  await decideExport(modal=>{seen=visibleText(modal.contentEl);if(seen.includes('Similar in Anki'))modal.close();else clickExportButton(modal,'Export despite warnings');},()=>plugin.exportHighlights([h]));
+  assert.match(seen,/Similar in Anki/);assert.equal(c.status,'pending');assert.ok(!fake.actions.includes('createDeck'));
+});
+
+test('missing Anki details cannot silently approve export',async()=>{
+  freshFake();const plugin=await loadedPlugin(), {card,source}=verifiedFixture();
+  fake.addSeedNote('Basic',{Front:card.front});plugin.anki.notesInfo=async()=>[];
+  await plugin.exportHighlights([source]);assert.deepEqual(fake.actions,['findNotes']);assert.equal(card.status,'pending');
+});
+
+test('matching only a source quote or answer does not flag unrelated questions',async()=>{
+  freshFake();const plugin=await loadedPlugin(), {card,source}=verifiedFixture();
+  fake.addSeedNote('Basic',{Front:'What word names a range?',Back:card.back,Extra:card.front});
+  const before=exportDialogs.length;await plugin.exportHighlights([source]);
+  assert.equal(exportDialogs.length,before);assert.equal(card.status,'exported');assert.ok(fake.actions.indexOf('notesInfo')>=0);
+});

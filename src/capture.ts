@@ -88,10 +88,8 @@ export async function captureSelection(
     if (!opts.gesture) new Notice("Recall Studio: selection is too short.");
     return null;
   }
-  if (plugin.store.hasDuplicate(file.path, normalizeWs(text))) {
-    if (!opts.gesture) new Notice("Recall Studio: that highlight is already in the inbox.");
-    return null;
-  }
+  const repeated = plugin.store.hasDuplicate(file.path, normalizeWs(text));
+  if (opts.gesture && repeated) return null;
 
   const full = editor.getValue();
   const start = editor.posToOffset(from);
@@ -114,7 +112,7 @@ export async function captureSelection(
   // Mark the span in the note so the reader can see what has been sent.
   // Already-marked spans are left alone: re-dragging one must never produce ====text====.
   const mode = plugin.settings.markMode;
-  if (mode !== "none" && mayMark(file.path, plugin.settings.topicFolder) && canWrapAsHighlight(sel)) {
+  if (!repeated && mode !== "none" && mayMark(file.path, plugin.settings.topicFolder) && canWrapAsHighlight(sel)) {
     let replacement = `==${sel}==`;
     if (mode === "highlight+block") {
       const lastLine = editor.getLine(to.line);
@@ -129,7 +127,7 @@ export async function captureSelection(
       }
     }
     editor.replaceRange(replacement, from, to);
-  } else if (mode === "highlight+block") {
+  } else if (!repeated && mode === "highlight+block") {
     const lastLine = editor.getLine(to.line);
     h.blockId = lastLine.match(/\^([A-Za-z0-9-]+)\s*$/)?.[1] ?? null;
   }
@@ -197,12 +195,13 @@ async function captureSpans(
   const located = [...spans].sort((a, b) => a.start - b.start);
   const created: Array<{ h: Highlight; span: LocatedSpan }> = [];
   let skipped = 0;
+  let repeated = false;
   for (const l of located) {
     const text = stripMarks(body.slice(l.start, l.end)).trim();
     if (text.length < 3) continue;
     if (plugin.store.hasDuplicate(file.path, normalizeWs(text))) {
-      skipped++;
-      continue;
+      if (origin !== "selection") { skipped++; continue; }
+      repeated = true;
     }
     const ctx = contextWindow(body, l.start, l.end, plugin.settings.contextChars);
     created.push({
@@ -226,7 +225,7 @@ async function captureSpans(
   // read survives. Each quote is found again in that text; one no longer there
   // stays unmarked.
   const mode = plugin.settings.markMode;
-  if (mode !== "none" && mayMark(file.path, plugin.settings.topicFolder) && created.length) {
+  if (!repeated && mode !== "none" && mayMark(file.path, plugin.settings.topicFolder) && created.length) {
     const quotes = created.map(({ span: l }) => ({ text: body.slice(l.start, l.end), start: l.start, end: l.end }));
     let blockIds = new Map<number, string>();
     await plugin.app.vault.process(file, (data) => {
@@ -276,10 +275,6 @@ export async function captureReadingSelection(
     new Notice("Recall Studio: could not find that selection in the note's markdown.");
     return null;
   }
-  if (plugin.store.hasDuplicate(file.path, normalizeWs(stripMarks(body.slice(loc.start, loc.end))))) {
-    if (!opts.gesture) new Notice("Recall Studio: that highlight is already in the inbox.");
-    return null;
-  }
   const { created } = await captureSpans(plugin, file, raw, [loc], opts.gesture ? "highlighter" : "selection", opts.instruction ?? "");
   sel?.removeAllRanges();
   if (!created.length) return null;
@@ -297,10 +292,8 @@ export function capturePdfSelection(
 ): Highlight | null {
   const text = sel.text.trim();
   if (text.length < 3) return null;
-  if (plugin.store.hasDuplicate(file.path, normalizeWs(text))) {
-    if (!opts.gesture) new Notice("Recall Studio: that highlight is already in the inbox.");
-    return null;
-  }
+  const repeated = plugin.store.hasDuplicate(file.path, normalizeWs(text));
+  if (opts.gesture && repeated) return null;
   let before = "";
   let after = "";
   if (sel.pageText) {

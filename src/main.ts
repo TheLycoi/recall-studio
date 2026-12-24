@@ -2,6 +2,7 @@ import { cardContent, exportCandidates, withExportAcceptance, type ExportItem } 
 import { randomUUID } from "crypto";
 import { MarkdownView, Notice, Plugin, TFile, normalizePath } from "obsidian";
 import { RECALL_ICON, RECALL_SPARK_ICON, registerRecallIcon } from "./icon";
+import { ankiWarnings } from "./ankiSimilarity";
 import { AnkiClient, exportToAnki, finalizeHighlights, buildNote, type ExportResult } from "./anki";
 import { captureSelection } from "./capture";
 import { RECALL_COMMANDS } from "./commands";
@@ -234,7 +235,7 @@ export default class RecallPlugin extends Plugin {
   private exportTransport?: Promise<void>;
 
   /** Export is the acceptance action; failed attempts restore draft state. */
-  private async acceptExport(list: Highlight[], ids: ReadonlySet<string> | undefined, send: (items: ExportItem[]) => Promise<void>): Promise<void> {
+  private async acceptExport(list: Highlight[], ids: ReadonlySet<string> | undefined, target: "anki" | "file"): Promise<void> {
     if (this.exportBusy) { new Notice("Recall Studio: an export is already running."); return; }
     this.exportBusy = true;
     try {
@@ -268,7 +269,18 @@ export default class RecallPlugin extends Plugin {
       this.store.touch();
       await this.store.flush(true);
       if (!unchanged()) throw new Error("The export selection or destination changed. Review it and export again.");
-      this.exportTransport = withExportAcceptance(items, () => send(items)).finally(() => this.store.touch());
+      if (target === "anki") {
+        const check = () => {
+          if (!unchanged() || items.some(({highlight}) => this.store.get(highlight.id) !== highlight))
+            throw Error("The export selection or destination changed. Review it and export again.");
+        };
+        const warnings = await ankiWarnings(this.anki, items, this.settings, this.app.vault.getName(), check);
+        check();
+        if (warnings.length && !await confirmExport(this.app, { ...summary, warnings }, items)) return;
+        check();
+      }
+      this.exportTransport = withExportAcceptance(items, () => target === "anki" ? this.sendToAnki(items) : this.writeTextFile(items))
+        .finally(() => this.store.touch());
       await this.exportTransport;
     } catch (e) {
       new Notice(`Recall Studio: export failed. ${(e as Error).message}`, 8000);
@@ -279,11 +291,11 @@ export default class RecallPlugin extends Plugin {
   }
 
   async exportHighlights(list: Highlight[], ids?: ReadonlySet<string>): Promise<void> {
-    await this.acceptExport(list, ids, items => this.sendToAnki(items));
+    await this.acceptExport(list, ids, "anki");
   }
 
   async exportAsTextFile(list: Highlight[], ids?: ReadonlySet<string>): Promise<void> {
-    await this.acceptExport(list, ids, items => this.writeTextFile(items));
+    await this.acceptExport(list, ids, "file");
   }
 
   private async sendToAnki(items: ExportItem[]): Promise<void> {

@@ -130,7 +130,8 @@ function exportFixture() {
   const sent = [];
   let writes = 0, flushes = 0;
   const plugin = new RecallPlugin({ vault: { getName: () => 'Fixture vault' } });
-  plugin.store = { all: () => [h], touch() { writes++; }, async flush() { flushes++; } };
+  plugin.store = { all: () => [h], get: id => id === h.id ? h : undefined, touch() { writes++; }, async flush() { flushes++; } };
+  plugin.anki = { findNotes: async () => [] };
   // Intercept only the final transport; use the production summary and modal gate.
   plugin.sendToAnki = plugin.writeTextFile = async items => {
     assert.equal(c.status, 'approved');

@@ -478,7 +478,8 @@ export class InboxView extends ItemView {
       const g = h.generation;
       const finding = auditFinding(g.finalAudit ?? g.audit);
       left.createDiv({ cls: "wikilm-muted", text: g.mode === "human-review"
-        ? g.committed ? "Drafts ready for your review · no AI quality approval" : "Generating drafts · progress saved for recovery"
+        ? g.committed ? (g.drafts?.length ? "Drafts ready for your review" : "No new drafts. Try again or select more of the source.")
+          : h.status === "error" ? "Draft generation stopped" : "Generating drafts · progress saved for recovery"
         : `Earlier generation ${g.phase} · ${g.preparation ? "Preparation saved" : "Preparation pending"} · ${g.drafts ? "Drafts saved privately" : "Writer pending"}` });
       for (const item of g.omitted ?? []) left.createDiv({ cls: "wikilm-muted", text: `Not written: ${item.target}. ${item.reason}` });
       if (finding) left.createDiv({ cls: "wikilm-card-reason", text: finding });
@@ -512,6 +513,14 @@ export class InboxView extends ItemView {
       b.setAttribute("aria-label", b.title);
       b.addEventListener("click", () => void this.exportHighlights([h]));
       this.addExportSummary(hlActions, () => [h]);
+    }
+    const batch = h.generation;
+    if (!h.archived && h.status === "ready" && batch?.mode === "human-review" && batch.committed && !batch.drafts?.length) {
+      const retry = hlActions.createEl("button", { text: "Try again" });
+      retry.addEventListener("click", () => {
+        if (this.plugin.store.get(h.id) === h && h.generation === batch && h.status === "ready")
+          this.plugin.generator.more(h, batch.instruction);
+      });
     }
     if (this.plugin.generator?.canRetry(h)) iconBtn(RECALL_RETRY_ICON, "Retry", () => this.retryFailedHighlights([h]));
     iconBtn(RECALL_ADD_ICON, "Add a card by hand", () => {
