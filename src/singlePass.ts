@@ -2,7 +2,7 @@ import { createHash } from "crypto";
 import { z } from "zod";
 import type { Card, Highlight } from "./model";
 import type { RecallSettings } from "./settings";
-import { agentRoute } from "./modelRoles";
+import { agentRoute, chainCheapModel } from "./modelRoles";
 import { CARD_AGENT_CONTRACT, MAX_PROMPT_CHARS, systemPrompt } from "./systemPrompts";
 import { SINGLE_PASS_METHOD } from "./singlePassPrompts";
 import { generationSourceKey } from "./generation";
@@ -65,9 +65,10 @@ Return only the supplied JSON object with cards and omitted arrays. For Q&A, set
 
 export function humanSettingsKey(settings: RecallSettings): string {
   const transport = settings.provider === "deepseek" ? settings.deepseekApiKey : settings.provider === "opencode" ? settings.opencodePath : settings.codexPath;
-  const reviewer = settings.reviewModels?.[settings.provider]?.trim();
+  const cheap = chainCheapModel(settings);
+  // Keep the 0.1.38 key for batches without stage overrides. Changed routes require explicit retry.
   return JSON.stringify([SINGLE_PASS_METHOD, humanPrompts(settings), settings.provider, agentRoute(settings, "writer"), settings.language, transport,
-    ...(reviewer ? ["chain-v1", reviewer, settings.extractModels?.[settings.provider], settings.repairModels?.[settings.provider], settings.recheckModels?.[settings.provider],
+    ...(cheap ? ["chain-v1", cheap, null, null, null,
       ...(["knowledgeExtractor", "flashcardReviewer", "targetedRepair", "recheck"] as const).map(id => systemPrompt(id, settings.systemPrompts))] : [])]);
 }
 export function humanInputKey(h: Highlight, settings: RecallSettings, instruction: string, batchId?: string): string {

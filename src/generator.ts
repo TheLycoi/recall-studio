@@ -1,6 +1,7 @@
 import { Notice } from "obsidian";
 import type RecallPlugin from "./main";
 import { makeCard, type Card, type GenerationBatch, type GenerationBuild, type Highlight } from "./model";
+import { chainCheapModel } from "./modelRoles";
 import { newId } from "./util";
 import { describeError } from "./llm";
 import { nextInstruction } from "./inboxData";
@@ -110,7 +111,7 @@ export class Generator {
       if (b.provenance) b.provenance.inputKey = initialKey;
       changed();
       await save();
-      const chained = !!this.plugin.settings.reviewModels?.[this.plugin.settings.provider]?.trim();
+      const chained = !!chainCheapModel(this.plugin.settings);
       const instruction = nextInstruction(h.instruction, b.instruction);
       if (b.writerOutput === undefined) {
         if (b.writingRequested) throw Error("The prior writer outcome is unknown. Use Retry to authorize another request.");

@@ -213,7 +213,7 @@ test('changed human draft wording produces an evidence-review warning, not a fab
 const plan=()=>({targets:[{target:'threshold',conditions:['Tovan'],answer:'below 12 units',retrievalType:'condition',evidenceQuotes:[source]}],omitted:[]});
 for(const outcome of ['PASS','FAIL','UNSUPPORTED','missing']) test(`bounded repair and recheck: ${outcome}`, async()=>{
   const f=await fixture();f.h.instruction='Short';
-  Object.assign(f.settings,{reviewModels:{codex:'small'},repairModels:{codex:'fix'},extractModels:{codex:'extractor'},recheckModels:{codex:'last'}});
+  Object.assign(f.settings,{effort:'high',modelMode:'split',cheapModels:{codex:'retired'},reviewModels:{codex:'small'},repairModels:{codex:'fix'},extractModels:{codex:'extractor'},recheckModels:{codex:'last'}});
   const draft=response(); draft.cards.push({...draft.cards[0],front:'Alarm?'},{...draft.cards[0],front:'Unsupported?'});
   f.backend.complete=async req=>{
     f.calls.push(req);
@@ -224,7 +224,10 @@ for(const outcome of ['PASS','FAIL','UNSUPPORTED','missing']) test(`bounded repa
     return req.schema.parse({repairs:[{index:1,card:{...draft.cards[1],front:'When does the Tovan alarm turn amber?'}}]});
   };
   f.g.enqueue(f.h); await drain(f.g);
-  assert.deepEqual(f.calls.map(r=>r.model),['extractor','synthetic','small','fix','last']);
+  assert.deepEqual(f.calls.map(r=>[r.label,r.model,r.effort]),[
+    ['extract','small','low'], ['flashcards','synthetic','high'], ['review','small','low'],
+    ['correction','synthetic','high'], ['recheck','small','low'],
+  ]);
   assert.match(f.calls[1].system,/False positive:/); assert.match(f.calls[2].system,/False negative:/);
   assert.deepEqual(JSON.parse(f.calls[3].user).failures.map(x=>x.index),[1]);
   assert.equal(f.h.cards[0].front,draft.cards[0].front);
@@ -262,6 +265,33 @@ for (const scenario of ['pass','duplicate','unsupported','stale','invalid correc
   else {assert.equal(f.h.cards[0].text,draft.cards[0].text);assert.equal(!!f.h.cards[0].humanReview.warning,scenario!=='pass');}
 });
 
+for (const provider of ['codex','deepseek','opencode']) test(`${provider}: only the active pair controls new generation`,async()=>{
+  const f=await fixture();
+  f.llm[provider]=f.backend;
+  Object.assign(f.settings,{provider,[`${provider}Model`]:'strong',reviewModels:{codex:'unused',deepseek:'unused',[provider]:'  small  '}});
+  f.backend.complete=async req=>{
+    f.calls.push(req);
+    if(req.label==='extract')return plan();
+    if(req.label==='flashcards')return response();
+    return {reviews:[{id:0,status:'PASS',reason:''}]};
+  };
+  try {
+    f.g.enqueue(f.h);await drain(f.g);
+    assert.deepEqual(f.calls.map(c=>c.model),['small','strong','small']);
+    assert.equal(f.h.cards.length,1);
+  } finally {f.store.close();}
+});
+
+test('Cheap off keeps the writer-only path despite old overrides and other providers',async()=>{
+  const f=await fixture();
+  Object.assign(f.settings,{reviewModels:{codex:' ',opencode:'unused'},extractModels:{codex:'old'},modelMode:'split',cheapModels:{codex:'retired'}});
+  try {
+    f.g.enqueue(f.h);await drain(f.g);
+    assert.deepEqual(f.calls.map(c=>[c.label,c.model]),[['flashcards','synthetic']]);
+    assert.equal(f.h.cards.length,1);
+  } finally {f.store.close();}
+});
+
 for(const mode of ['empty','fabricated'])test(`stop extraction: ${mode}`,async()=>{
   const f=await fixture();f.settings.reviewModels={codex:'small'};
   f.backend.complete=async req=>{f.calls.push(req);const p=plan();if(mode==='empty')p.targets=[];else p.targets[0].evidenceQuotes=['absent'];return p;};
@@ -278,6 +308,7 @@ test('review interruption requires explicit retry and never releases unchecked d
     return {reviews:ok?[{id:0,status:'PASS',reason:''}]:[]};
   };
   f.g.enqueue(f.h);await drain(f.g);assert.equal(f.h.status,'error');assert.equal(f.h.cards.length,0);
+  f.settings.extractModels={codex:'ignored'}; // Retired overrides must not invalidate saved work.
   ok=true;f.g.enqueue(f.h);await drain(f.g);assert.equal(f.calls.length,3);assert.equal(f.h.cards.length,0);
   f.g.retry(f.h);await drain(f.g);assert.equal(f.h.cards.length,1);assert.equal(f.calls.length,4);
 });

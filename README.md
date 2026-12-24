@@ -17,8 +17,15 @@ one sentence per cloze note, or one question sentence and one answer sentence
 for Q&A. Closed lists and bidirectional term-definition clozes remain supported
 within that limit.
 
-With a blank Reviewer model, new generation uses one model request with two editable prompts:
-**20 Rules** and **Flashcard Writer**. Set a Reviewer model to enable the chain:
+Choose two models for the active provider in **Settings → Recall Studio**:
+
+- **Strong model** writes cards and repairs supported drafts that fail review.
+- **Cheap model** extracts targets, reviews drafts and rechecks repairs.
+
+Your saved Writer and Reviewer selections become Strong and Cheap respectively.
+Select **Other…** to enter an unlisted model ID. With Cheap set to **Off (writer only)**,
+new generation uses one model request with two editable prompts:
+**20 Rules** and **Flashcard Writer**. Otherwise, the chain runs as follows:
 
 1. Knowledge Extractor selects targets and quotes the highlight. Context can
    clarify references during writing, but only the highlight supplies answer facts.
@@ -31,15 +38,15 @@ With a blank Reviewer model, new generation uses one model request with two edit
    unresolved items appear as omissions, never as exportable cards.
 
 Each stage uses one request per batch, normally three and at most five. Empty
-stages are skipped. Extractor and Recheck default to the Reviewer model at low
-effort. Repair defaults to the Writer model and effort. Model overrides use the
-active provider. The original passage and instruction go to each stage; repairs
-also receive the captured context. Stage prompts are editable in Settings.
+stages are skipped. The Cheap model requests low effort. Strong uses the selected
+reasoning effort. OpenCode uses the variant in each model ID instead.
+The original passage and instruction go to each stage. Repairs also receive
+the captured context. Stage prompts are editable in Settings.
 
-Inactive legacy model-role
-choices and prompt overrides remain saved for compatibility with explicit card
-actions. Changing effective routing or prompts invalidates stale pending results,
-but does not rewrite existing cards.
+Previous per-stage model overrides no longer control new highlights. Legacy
+role choices and prompt overrides remain saved for older card actions.
+Changing either model or an active prompt invalidates stale pending results
+without rewriting existing cards.
 
 Explicit rewrites check the latest instruction as well as source support. An
 unchanged result triggers one repair attempt; a failed attempt preserves the
@@ -166,7 +173,9 @@ highlight supplies answer facts. Older captures are not reread automatically.
 
 Card requests send the captured passage, surrounding context, source title and
 heading, language, explicit capture/rewrite instructions and relevant existing
-cards to the selected provider. When enabled, the chain also sends targets, evidence, rendered drafts and review feedback to the selected stage models as described above.
+cards to the selected provider. When enabled, the chain also sends targets,
+evidence, rendered drafts and review feedback to the Strong and Cheap models
+as described above.
 Explicit card actions can send candidate cards and check findings.
 Rewrite requests include the current card
 and relevant siblings. Legacy global instructions, rule files and automatically

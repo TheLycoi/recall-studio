@@ -33,23 +33,41 @@ before(async () => {
   mod.require = id => id === 'obsidian' ? { Setting, Modal, Notice: class { constructor(text) { notices.push(text); } }, PluginSettingTab: class { constructor() { this.containerEl = { rows: [], empty() { this.rows.length = 0; }, insertBefore() {} }; } } } : Module.createRequire(import.meta.url)(id);
   mod._compile(out.outputFiles[0].text, 'agent-settings'); m = mod.exports;
 });
-for (const provider of ['codex', 'deepseek', 'opencode']) test(`${provider}: writer controls save and preserve inactive legacy role choices`, () => {
+for (const provider of ['codex', 'deepseek', 'opencode']) test(`${provider}: Strong and Cheap persist independently without reviving retired stages`, () => {
   let saved;
-  const host = { settings: { ...m.DEFAULT_SETTINGS, provider, modelMode: 'split', knownModels: ['test-writer'], cheapModels: { codex: 'old-reader' }, graderModels: { deepseek: 'old-grader' } }, saveSettings() { saved = JSON.stringify(this.settings); } };
+  const host = { settings: { ...m.DEFAULT_SETTINGS, provider, modelMode: 'split', knownModels: ['test-writer','test-budget'], reviewModels: { codex:'a',deepseek:'b',opencode:'c' }, extractModels: { [provider]:'ignored' }, cheapModels: { codex: 'old-reader' }, graderModels: { deepseek: 'old-grader' } }, saveSettings() { saved = JSON.stringify(this.settings); } };
   const prior = structuredClone(host.settings);
   const tab = new m.RecallSettingTab({}, host); tab.display();
   const row = name => { const value = tab.containerEl.rows.find(r => r.name === name); assert.ok(value, name); return value; };
   row('Writer'); row('Human review');
-  assert.ok(!tab.containerEl.rows.some(r => /^(Agents|Model mode|Strong|Cheap|Grader|Model roles)/.test(r.name)));
-  row('Model').dropdown.change('test-writer'); row('Effort').dropdown.change('high');
+  assert.ok(!tab.containerEl.rows.some(r => /^(Agents|Model mode|Grader|Model roles|Model$|(?:Extractor|Repair|Recheck|Reviewer) model)/.test(r.name)));
+  assert.deepEqual(tab.containerEl.rows.filter(r=>r.dropdown && / model$/.test(r.name)).map(r=>r.name),['Strong model','Cheap model']);
+  assert.equal(row('Cheap model').dropdown.value,prior.reviewModels[provider]);
+  assert.equal(row('Cheap model').dropdown.options['test-budget'],'test-budget');
+  row('Cheap model').dropdown.change('test-budget');
+  row('Strong model').dropdown.change('test-writer'); row('Strong model effort').dropdown.change('high');
   assert.equal(host.settings[`${provider}Model`], 'test-writer');
   assert.equal(host.settings.effort, 'high');
   assert.deepEqual(host.settings.cheapModels, prior.cheapModels);
   assert.deepEqual(host.settings.graderModels, prior.graderModels);
   for (const other of ['codex','deepseek','opencode'].filter(p => p !== provider)) assert.equal(host.settings[`${other}Model`],prior[`${other}Model`]);
   host.settings = JSON.parse(saved); tab.display();
-  assert.equal(row('Model').dropdown.value, 'test-writer');
-  assert.equal(row('Effort').dropdown.value, 'high');
+  assert.equal(row('Strong model').dropdown.value, 'test-writer');
+  assert.equal(row('Strong model effort').dropdown.value, 'high');
+  assert.deepEqual(host.settings.reviewModels, {...prior.reviewModels,[provider]:'test-budget'});
+  assert.deepEqual(host.settings.extractModels,prior.extractModels);
+  assert.equal(row('Cheap model').dropdown.value,'test-budget');
+  for (const role of ['Strong','Cheap']) {
+    row(`${role} model`).dropdown.change('__custom__');
+    row(`${role} model ID`).text.change(`  custom/${role}  `);
+  }
+  host.settings = JSON.parse(saved); tab.display();
+  assert.equal(row('Strong model').dropdown.value,'custom/Strong');
+  assert.equal(row('Cheap model').dropdown.value,'custom/Cheap');
+  assert.match(row('Cheap model').dropdown.options[''],/writer only/i);
+  row('Cheap model').dropdown.change('');
+  assert.equal(JSON.parse(saved).reviewModels[provider],'');
+  assert.equal(JSON.parse(saved)[`${provider}Model`],'custom/Strong');
   assert.equal(host.settings.modelMode, 'split', 'retired choices are preserved, not rewritten by rendering');
 });
 

@@ -6,6 +6,11 @@
 
 import type { RecallSettings } from "./settings";
 
+/** New highlights reuse the saved Reviewer ID, not the legacy split-mode reader. */
+export function chainCheapModel(settings: RecallSettings): string {
+  return settings.reviewModels?.[settings.provider]?.trim() ?? "";
+}
+
 /** Strong retains the existing main model; Cheap never borrows another provider's override. */
 export function agentRoute(settings: RecallSettings, role: "strong" | "cheap" | "reader" | "writer" | "grader") {
   const model = settings.provider === "deepseek" ? settings.deepseekModel : settings.provider === "opencode" ? settings.opencodeModel : settings.codexModel;

@@ -1,4 +1,4 @@
-import { CODEX_FALLBACK_MODELS, modelOptions } from "./modelRoles";
+import { chainCheapModel, CODEX_FALLBACK_MODELS, modelOptions } from "./modelRoles";
 import type { SystemPromptOverrides } from "./systemPrompts";
 import { PROMPT_LABELS, SystemPromptModal } from "./systemPromptModal";
 import { DEEPSEEK_FALLBACK_MODELS } from "./deepseekModels";
@@ -34,13 +34,10 @@ export interface RecallSettings extends SrRecognitionSettings {
   /** opencode model id, in the `provider/model` form `opencode models` prints, e.g. deepseek/deepseek-flash. */
   opencodeModel: string;
   effort: Effort;
-  /** Unified uses the main model for every stage; split enables saved Cheap overrides. */
-  modelMode?: "unified" | "split";
-  /** Cheap overrides belong to the selected provider; omitted values inherit Strong. */
-  extractModels?: Partial<Record<Provider, string>>;
-  repairModels?: Partial<Record<Provider, string>>;
-  recheckModels?: Partial<Record<Provider, string>>;
+  /** Cheap model for the highlight chain, stored under the existing Reviewer key. Empty disables chaining. */
   reviewModels?: Partial<Record<Provider, string>>;
+  /** Legacy roles for older card actions, not the highlight chain. */
+  modelMode?: "unified" | "split";
   cheapModels?: Partial<Record<Provider, string>>;
   cheapEffort?: Effort;
   /** Independent grader; omitted values inherit the main writer model. */
@@ -189,8 +186,7 @@ export class RecallSettingTab extends PluginSettingTab {
     const save = () => void this.plugin.saveSettings();
 
     new Setting(containerEl).setName("Writer").setHeading();
-    new Setting(containerEl).setName("Human review").setDesc("Each highlight uses one writing request with 20 Rules and Flashcard Writer. Review the drafts in Inbox before explicit export. Earlier role choices are preserved for older card actions, not new generation.");
-
+    new Setting(containerEl).setName("Human review").setDesc("Review drafts in the Inbox before exporting. Choose models once per provider.");
 
     new Setting(containerEl)
       .setName("Provider")
@@ -232,40 +228,6 @@ export class RecallSettingTab extends PluginSettingTab {
               save();
             });
         });
-
-      // A model dropdown: what the last Test found, the value in use, and the
-      // known names, plus "Other…" for an id the list lacks.
-      const options = modelOptions(s.knownModels, s.deepseekModel, DEEPSEEK_FALLBACK_MODELS);
-      const known = s.knownModels.length;
-      const custom = new Setting(containerEl)
-        .setName("Model: type an id")
-        .setDesc("For a model the list does not show.")
-        .addText((t) =>
-          t.setPlaceholder("model id").onChange((v) => {
-            if (!v.trim()) return;
-            s.deepseekModel = v.trim() || DEFAULT_SETTINGS.deepseekModel;
-            save();
-          }),
-        );
-      const row = new Setting(containerEl)
-        .setName("Model")
-        .setDesc(
-          `Model id sent to api.deepseek.com. Unified uses it for every stage; Strong / Cheap uses it for writing and repairs; the Grader inherits it unless overridden. ${known > 0 ? `${known} model${known === 1 ? "" : "s"} listed by the last Test.` : "Click Test to load the list."}`,
-        )
-        .addDropdown((d) => {
-          for (const m of options) d.addOption(m, m);
-          d.addOption(CUSTOM_MODEL, "Other…");
-          d.setValue(s.deepseekModel).onChange((v) => {
-            if (v === CUSTOM_MODEL) {
-              custom.settingEl.show();
-              return;
-            }
-            s.deepseekModel = v || DEFAULT_SETTINGS.deepseekModel;
-            save();
-          });
-        });
-      containerEl.insertBefore(row.settingEl, custom.settingEl);
-      custom.settingEl.hide();
     } else if (s.provider === "opencode") {
       new Setting(containerEl)
         .setName("OpenCode CLI path")
@@ -278,40 +240,6 @@ export class RecallSettingTab extends PluginSettingTab {
             save();
           }),
         );
-
-      // A model dropdown: what the last Test found, the value in use, and the
-      // known names, plus "Other…" for an id the list lacks.
-      const options = modelOptions(s.knownModels, s.opencodeModel, OPENCODE_FALLBACK_MODELS);
-      const known = s.knownModels.length;
-      const custom = new Setting(containerEl)
-        .setName("Model: type an id")
-        .setDesc("For a model the list does not show.")
-        .addText((t) =>
-          t.setPlaceholder("provider/model").onChange((v) => {
-            if (!v.trim()) return;
-            s.opencodeModel = v.trim() || DEFAULT_SETTINGS.opencodeModel;
-            save();
-          }),
-        );
-      const row = new Setting(containerEl)
-        .setName("Model")
-        .setDesc(
-          `Model id in the provider/model form \`opencode models\` prints, e.g. deepseek/deepseek-flash. A model from a keyed provider is listed only once that provider has a key, so it can be missing before you sign in. ${known > 0 ? `${known} model${known === 1 ? "" : "s"} listed by the last Test.` : "Click Test to load the list."}`,
-        )
-        .addDropdown((d) => {
-          for (const m of options) d.addOption(m, m);
-          d.addOption(CUSTOM_MODEL, "Other…");
-          d.setValue(s.opencodeModel).onChange((v) => {
-            if (v === CUSTOM_MODEL) {
-              custom.settingEl.show();
-              return;
-            }
-            s.opencodeModel = v || DEFAULT_SETTINGS.opencodeModel;
-            save();
-          });
-        });
-      containerEl.insertBefore(row.settingEl, custom.settingEl);
-      custom.settingEl.hide();
     } else {
       new Setting(containerEl)
         .setName("Codex CLI path")
@@ -324,50 +252,53 @@ export class RecallSettingTab extends PluginSettingTab {
             save();
           }),
         );
-
-      // A model dropdown: what the last Test found, the value in use, and the
-      // known names, plus "Other…" for an id the list lacks.
-      const options = modelOptions(s.knownModels, s.codexModel, CODEX_FALLBACK_MODELS);
-      const known = s.knownModels.length;
-      const custom = new Setting(containerEl)
-        .setName("Model: type an id")
-        .setDesc("For a model the list does not show.")
-        .addText((t) =>
-          t.setPlaceholder("model id").onChange((v) => {
-            if (!v.trim()) return;
-            s.codexModel = v.trim() || DEFAULT_SETTINGS.codexModel;
-            save();
-          }),
-        );
-      const row = new Setting(containerEl)
-        .setName("Model")
-        .setDesc(
-          `Model slug passed to codex exec. Unified uses it for every stage; Strong / Cheap uses it for writing and repairs; the Grader inherits it unless overridden. ${known > 0 ? `${known} model${known === 1 ? "" : "s"} listed by the last Test.` : "Click Test to load the list."}`,
-        )
-        .addDropdown((d) => {
-          for (const m of options) d.addOption(m, m);
-          d.addOption(CUSTOM_MODEL, "Other…");
-          d.setValue(s.codexModel).onChange((v) => {
-            if (v === CUSTOM_MODEL) {
-              custom.settingEl.show();
-              return;
-            }
-            s.codexModel = v || DEFAULT_SETTINGS.codexModel;
-            save();
-          });
-        });
-      containerEl.insertBefore(row.settingEl, custom.settingEl);
-      custom.settingEl.hide();
     }
 
+    const provider = s.provider;
+    const strongKey = `${provider}Model` as const;
+    const cheap = chainCheapModel(s);
+    const fallback = provider === "codex" ? CODEX_FALLBACK_MODELS
+      : provider === "deepseek" ? DEEPSEEK_FALLBACK_MODELS : OPENCODE_FALLBACK_MODELS;
+    const options = modelOptions(s.knownModels, s[strongKey], [cheap, ...fallback]);
+    const modelRow = (role: "Strong" | "Cheap", description: string, current: string, select: (id: string) => void) => {
+      const row = new Setting(containerEl).setName(`${role} model`).setDesc(description);
+      const custom = new Setting(containerEl).setName(`${role} model ID`)
+        .addText(t => t.setPlaceholder(provider === "opencode" ? "provider/model" : "model ID")
+          .onChange(value => {
+            if (value.trim()) select(value.trim());
+          }));
+      custom.settingEl.hide();
+      row.addDropdown(d => {
+        if (role === "Cheap") d.addOption("", "Off (writer only)");
+        for (const id of options) d.addOption(id, id);
+        d.addOption(CUSTOM_MODEL, "Other…");
+        d.setValue(current).onChange(id => {
+          if (id === CUSTOM_MODEL) {
+            custom.settingEl.show();
+            return;
+          }
+          custom.settingEl.hide();
+          select(id);
+        });
+      });
+    };
+    modelRow("Strong", "Writes cards and repairs supported drafts that fail review.", s[strongKey], id => {
+      s[strongKey] = id || DEFAULT_SETTINGS[strongKey];
+      save();
+    });
+    modelRow("Cheap", "Extracts facts, reviews drafts and rechecks repairs. Choose Off for a single writing request.", cheap, id => {
+      s.reviewModels = { ...s.reviewModels, [provider]: id };
+      save();
+    });
+
     new Setting(containerEl)
-      .setName("Effort")
+      .setName("Strong model effort")
       .setDesc(
         s.provider === "deepseek"
-          ? "How much reasoning DeepSeek spends per call. It accepts low, high and max; medium and xhigh both land on high, which is the level the API maps them to. Thinking is always on."
+          ? "DeepSeek effort for writing and repairs. The Cheap model uses low effort. It accepts low, high and max; medium and xhigh both land on high, which is the level the API maps them to. Thinking is always on."
           : s.provider === "opencode"
             ? "Unused by OpenCode, which carries a model's reasoning level in the model id itself: append #low, #high or #max to an id whose model offers that variant, e.g. deepseek/deepseek-flash#high. Recall Studio passes the id through unchanged rather than guessing a variant, because naming one the model does not offer fails the call."
-            : "Reasoning effort passed to Codex. Levels the chosen model does not support (gpt-5.5 stops at xhigh) are rounded down automatically.",
+            : "Codex effort for writing and repairs. The Cheap model uses low effort. Levels the chosen model does not support (gpt-5.5 stops at xhigh) are rounded down automatically.",
       )
       .addDropdown((d) =>
         d
@@ -379,20 +310,6 @@ export class RecallSettingTab extends PluginSettingTab {
           }),
       );
 
-    const reviewProvider = s.provider;
-    new Setting(containerEl).setName("Reviewer model")
-      .setDesc("Enables extraction, writing and review for new captures. Only failed drafts get one repair and recheck. Blank uses Writer only.")
-      .addText(t => t.setValue(s.reviewModels?.[reviewProvider] ?? "").onChange(v => {
-        s.reviewModels = { ...s.reviewModels, [reviewProvider]: v.trim() }; save();
-      }));
-    for (const [key, label, fallback] of [
-      ["extractModels", "Extractor", "Reviewer"], ["repairModels", "Repair", "Writer"], ["recheckModels", "Recheck", "Reviewer"],
-    ] as const) {
-      new Setting(containerEl).setName(`${label} model`).setDesc(`Optional model ID on this provider. Blank uses ${fallback}.`)
-        .addText(t => t.setValue(s[key]?.[reviewProvider] ?? "").onChange(v => {
-          s[key] = { ...s[key], [reviewProvider]: v.trim() }; save();
-        }));
-    }
     new Setting(containerEl).setName("System prompts").setHeading();
     for (const id of Object.keys(PROMPT_LABELS) as (keyof typeof PROMPT_LABELS)[]) {
       new Setting(containerEl).setName(PROMPT_LABELS[id])
