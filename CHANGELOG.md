@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.40 beta: Repeat selections and Anki checks
+
+Send a selection again without a duplicate prompt. Automatic highlighting and bulk imports still skip repeats.
+
+If extraction finds no targets, the Strong writer reads the selection directly. Drafts still go through the configured review. Empty results now offer **Try again**.
+
+Before direct export, Recall checks Anki across decks for similar questions and clozes. Review matches before sending. This wording check can miss paraphrases and does not run for offline text exports.
+
 ## 0.1.39 beta: Strong and Cheap models
 
 Choose Strong and Cheap once per provider. Strong writes and repairs cards. Cheap extracts facts, reviews drafts and rechecks repairs. Existing Writer and Reviewer choices carry over. All six prompts remain editable. Choose Off for writer-only generation.
